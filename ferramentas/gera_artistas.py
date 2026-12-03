@@ -70,6 +70,18 @@ A = [
        ideal="Eventos de empresa, festas e celebrações",
        fecho="DJ Ivan Lennon transforma evento em experiência.",
        formacao=[], midia=[]),
+  dict(slug="vektor-zero", nome="Vektor Zero", serie="7A-007", genero="Rock · clássicos dos anos 80 e 90",
+       chamada="Clássicos dos anos 80 e 90 reinterpretados como transmissões de um futuro que nunca existiu.",
+       foto=("img/vektor-zero.jpg", 1199, 1312, "Vektor Zero: vocalista de capuz e óculos cantando com a guitarra, em preto e branco", "50% 20%"),
+       resumo=["Formada em Belo Horizonte, em 2025, a Vektor Zero é uma banda de rock dedicada a reinterpretar grandes clássicos dos anos 80 e 90 com uma sonoridade mais intensa e contemporânea.",
+               "Com influências de rock, new wave, synthpop, industrial e heavy metal, a banda transforma músicas conhecidas em novas experiências sonoras: preserva as melodias marcantes e acrescenta peso, energia e personalidade.",
+               "A identidade parte de \"o futuro que nunca existiu\", um universo paralelo inspirado no imaginário tecnológico e musical das décadas de 1980 e 1990. Cada canção chega como um sinal que atravessa a interferência e reaparece em outra frequência.",
+               "No palco, o show Transmissão Zero tem cerca de duas horas, com quatro músicos ao vivo, luz, fumaça e vinhetas sonoras, sem telão: a performance da banda é a protagonista."],
+       destaques=["Clássicos dos anos 80 e 90 em releituras de rock", "Rock, new wave, synthpop, industrial e metal", "Show de cerca de 2 horas", "Show Transmissão Zero, com luz, fumaça e vinhetas"],
+       ideal="Bares e pubs de rock, noites anos 80/90 e eventos de empresa",
+       fecho="Toda transmissão tem uma origem.",
+       formacao=[("Filip Gontz", "Voz e guitarra"), ("Jeferson Mattos", "Guitarra"), ("Demétrius Serakides", "Baixo"), ("Jackson Lopes", "Bateria")],
+       midia=[]),
 ]
 
 e = html.escape
@@ -90,7 +102,7 @@ CAPAS = {
 
 def midia_html(a):
     if not a["midia"]:
-        return f'''<p class="vazio" data-bloco="midia-vazia">Os vídeos e as músicas {"da" if a["nome"] in ("Sub Rosa", "Ænima") else "do"} {e(a["nome"])} entram aqui em breve. Enquanto isso, peça uma data e a 7A envia o material completo.</p>'''
+        return f'''<p class="vazio" data-bloco="midia-vazia">Os vídeos e as músicas {"da" if a["nome"] in ("Sub Rosa", "Ænima", "Vektor Zero") else "do"} {e(a["nome"])} entram aqui em breve. Enquanto isso, peça uma data e a 7A envia o material completo.</p>'''
     itens = []
     reserva = (a.get("galeria") or [a["foto"][0]])[0]
     for tipo, src, poster, w, h, titulo, rotulo in a["midia"]:

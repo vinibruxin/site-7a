@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>7A Produtora | Shows de rock em Betim, MG</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="description" content="7A Produtora: produtora e incubadora de artistas de rock em Betim, MG. Contrate shows de Ordem Mor, Sub Rosa, Ossos do Banquete, Athos Tibães, Ænima e DJ Ivan Lennon.">
+<meta name="description" content="7A Produtora: produtora e incubadora de artistas de rock em Betim, MG. Contrate shows de Ordem Mor, Sub Rosa, Ossos do Banquete, Athos Tibães, Ænima, DJ Ivan Lennon e Vektor Zero.">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="pt_BR">
 <meta property="og:site_name" content="7A Produtora">
 <meta property="og:title" content="7A Produtora | Aqui o artista é levado a sério">
-<meta property="og:description" content="Produtora e incubadora de rock em Betim, MG. Seis artistas prontos para o seu palco. Peça uma data.">
+<meta property="og:description" content="Produtora e incubadora de rock em Betim, MG. Sete artistas prontos para o seu palco. Peça uma data.">
 <meta property="og:url" content="https://7aprodutora.com.br/">
 <link rel="canonical" href="https://7aprodutora.com.br/">
 <meta property="og:image" content="https://7aprodutora.com.br/img/og.jpg">
@@ -102,6 +102,12 @@
    "name": "DJ Ivan Lennon",
    "jobTitle": "DJ",
    "url": "https://7aprodutora.com.br/dj-ivan-lennon.html"
+  },
+  {
+   "@type": "MusicGroup",
+   "name": "Vektor Zero",
+   "genre": "Rock",
+   "url": "https://7aprodutora.com.br/vektor-zero.html"
   }
  ]
 }
@@ -288,6 +294,7 @@ a { color: inherit; }
 .casting-intro { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 12px 48px; margin-bottom: 40px; }
 .casting-intro p { margin: 0; max-width: 34em; font-size: var(--t-lead); color: var(--offwhite); }
 .grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.grade > .artista:last-child:nth-child(3n+1) { grid-column: 2; }
 .artista { display: block; text-decoration: none; color: var(--offwhite); min-width: 0; }
 .peca {
   position: relative; display: flex; flex-direction: column; aspect-ratio: 5 / 7; max-width: 100%;
@@ -497,6 +504,7 @@ a { color: inherit; }
 /* ---------- Celular ---------- */
 @media (max-width: 1000px) {
   .grade { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 12px; }
+  .grade > .artista:last-child:nth-child(3n+1) { grid-column: auto; }
   .adesivo { display: none; }
   .foto-colada { top: calc(var(--seam) + 0.62 * var(--t-cartaz) + 12px); }
   :root { --t-cartaz: max(64px, min(17vw, calc((50svh - 100px) / 1.62))); }
@@ -574,7 +582,7 @@ a { color: inherit; }
 
   <img class="foto-colada" src="img/v2.jpg" alt="Vocalista de uma banda da 7A cantando, foto em preto e branco" width="800" height="769">
   <img class="adesivo" src="img/logo-7a-completa-preto.png" alt="" width="640" height="640">
-  <p class="apoio">Aqui o artista é levado a sério. Somos uma produtora e incubadora de rock em Betim, MG, com seis artistas prontos para o seu palco.</p>
+  <p class="apoio">Aqui o artista é levado a sério. Somos uma produtora e incubadora de rock em Betim, MG, com sete artistas prontos para o seu palco.</p>
 </div>
 
 <main>
@@ -639,6 +647,15 @@ a { color: inherit; }
           <span class="indice inf">7A<i></i></span>
         </div>
       </a>
+
+      <a class="artista" href="vektor-zero.html" data-revela>
+        <div class="peca">
+          <span class="indice">7A<i></i></span>
+          <div class="arte"><img src="img/vektor-zero.jpg" alt="Vektor Zero: vocalista de capuz e óculos cantando com a guitarra, foto em preto e branco" loading="lazy" width="1199" height="1312" style="object-position:50% 20%"></div>
+          <div class="info aba-meio"><span class="nome">Vektor Zero</span><p class="papel">Rock · clássicos dos anos 80 e 90</p><div class="rodape"><span class="serial">Série 7A-007</span><span class="pedir">Ver artista</span></div></div>
+          <span class="indice inf">7A<i></i></span>
+        </div>
+      </a>
     </div>
   </section>
 
@@ -663,6 +680,7 @@ a { color: inherit; }
         <tr class="linha-artista" data-artista="Ordem Mor" data-revela><td><span class="n">Ordem Mor</span><span class="sobre">Voltou depois de um hiato, em nova fase. Show intenso e emocional, com presença firme do início ao fim.</span></td><td>Rock autoral</td><td>Banda completa</td><td>Casas, festivais e eventos</td></tr>
         <tr class="linha-artista" data-artista="Sub Rosa" data-revela style="--d:1"><td><span class="n">Sub Rosa</span><span class="sobre">Composições próprias entre ambientações, passagens técnicas e explosões de intensidade. Música para ouvir com atenção.</span></td><td>Rock progressivo</td><td>Banda completa</td><td>Festivais e eventos culturais</td></tr>
         <tr class="linha-artista" data-artista="Ossos do Banquete" data-revela style="--d:2"><td><span class="n">Ossos do Banquete</span><span class="sobre">Mais de 20 anos de estrada, turnê nos EUA e palco dividido com Raimundos, Velhas Virgens e Cólera.</span></td><td>Rock Clássico / Autoral</td><td>Banda completa</td><td>Casas, festivais e eventos</td></tr>
+        <tr class="linha-artista" data-artista="Vektor Zero" data-revela style="--d:3"><td><span class="n">Vektor Zero</span><span class="sobre">Clássicos dos anos 80 e 90 em releituras de rock, com influências de new wave, synthpop e industrial, no show Transmissão Zero.</span></td><td>Clássicos do rock 80/90</td><td>Banda completa</td><td>Bares e pubs de rock, noites 80/90 e empresas</td></tr>
       </tbody>
       <tbody>
         <tr class="grupo"><th colspan="4" scope="colgroup" data-revela>Acústico</th></tr>
@@ -709,7 +727,7 @@ a { color: inherit; }
         <div class="barra">
           <div class="celula"><label for="f-artista">Artista</label>
             <select id="f-artista" name="artista">
-              <option>Quero uma indicação</option><option>Ordem Mor</option><option>Sub Rosa</option><option>Ossos do Banquete</option><option>Athos Tibães</option><option>Ænima</option><option>DJ Ivan Lennon</option>
+              <option>Quero uma indicação</option><option>Ordem Mor</option><option>Sub Rosa</option><option>Ossos do Banquete</option><option>Athos Tibães</option><option>Ænima</option><option>DJ Ivan Lennon</option><option>Vektor Zero</option>
             </select></div>
           <div class="celula"><label for="f-evento">Tipo de evento</label>
             <select id="f-evento" name="evento">
