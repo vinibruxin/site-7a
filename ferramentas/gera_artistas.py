@@ -76,7 +76,7 @@ A = [
        resumo=["Formada em Belo Horizonte, em 2025, a Vektor Zero é uma banda de rock dedicada a reinterpretar grandes clássicos dos anos 80 e 90 com uma sonoridade mais intensa e contemporânea.",
                "Com influências de rock, new wave, synthpop, industrial e heavy metal, a banda transforma músicas conhecidas em novas experiências sonoras: preserva as melodias marcantes e acrescenta peso, energia e personalidade.",
                "A identidade parte de \"o futuro que nunca existiu\", um universo paralelo inspirado no imaginário tecnológico e musical das décadas de 1980 e 1990. Cada canção chega como um sinal que atravessa a interferência e reaparece em outra frequência.",
-               "No palco, o show Transmissão Zero tem cerca de duas horas, com quatro músicos ao vivo, luz, fumaça e vinhetas sonoras, sem telão: a performance da banda é a protagonista."],
+               "No palco, o show Transmissão Zero tem cerca de duas horas, com luz, fumaça, vinhetas sonoras e telão, proporcionando uma total imersão."],
        destaques=["Clássicos dos anos 80 e 90 em releituras de rock", "Rock, new wave, synthpop, industrial e metal", "Show de cerca de 2 horas", "Show Transmissão Zero, com luz, fumaça e vinhetas"],
        ideal="Bares e pubs de rock, noites anos 80/90 e eventos de empresa",
        fecho="Toda transmissão tem uma origem.",
