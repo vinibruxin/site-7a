@@ -74,7 +74,9 @@ p { margin: 0; }
 .quem dt { font-weight: 600; color: var(--tinta-2); }
 .quem dd { margin: 0; font-weight: 600; }
 .assina { display: grid; gap: 6px; padding-top: 56px; }
-.assina img { display: block; width: 230px; max-width: 100%; height: auto; margin: -40px 0 -14px; }
+/* a base da escrita (o "Vinicius") assenta na linha; a laçada do S passa por baixo, então o nome desce para não encostar */
+.assina img { display: block; width: 230px; max-width: 100%; height: auto; margin: -40px 0 -47px; position: relative; }
+.assina img ~ p { margin-top: 30px; }
 .assina .linha { height: 2px; background: var(--preto); }
 .assina p { font-weight: 600; }
 .assina small { font-size: 14px; color: var(--tinta-2); }
