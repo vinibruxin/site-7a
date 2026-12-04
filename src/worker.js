@@ -81,6 +81,15 @@ async function lerConteudo(env) {
     ossos.resumo = ossos.resumo.map((p) => p.replace(/punk rock autoral/gi, "rock clássico e autoral"));
     await env.CONTEUDO.put(CHAVE, JSON.stringify(salvo));
   }
+  // troca única pedida em 04/12/2026: o DJ Ivan Lennon passou a tocar também House & Deep, inclusive no texto salvo pelo /admin
+  const ivan = salvo?.artistas?.["dj-ivan-lennon"];
+  if (ivan?.resumo?.length && !ivan.resumo.some((p) => /house & deep/i.test(p))) {
+    const antes = "sucessos do pop e do pop rock, DJ Ivan Lennon";
+    if (ivan.resumo.some((p) => p.includes(antes))) {
+      ivan.resumo = ivan.resumo.map((p) => p.replace(antes, "sucessos do pop e do pop rock, além de sets de House & Deep, DJ Ivan Lennon"));
+      await env.CONTEUDO.put(CHAVE, JSON.stringify(salvo));
+    }
+  }
   return salvo || null;
 }
 
