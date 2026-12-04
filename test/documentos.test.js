@@ -69,6 +69,8 @@ describe("recibo", () => {
     const p = await (await SELF.fetch(BASE + "/api/recibo/" + r.token)).json();
     expect(p.emitente.nome).toBe("");
     expect(p.faltas.length).toBe(2);
+    // rascunho sai sem a assinatura
+    expect(p.assinatura).toBe("");
   });
 
   it("numera em sequência, soma no recebido do show, aparece no link e cancela desfazendo", async () => {
@@ -92,6 +94,8 @@ describe("recibo", () => {
     const p = await (await SELF.fetch(BASE + "/api/recibo/" + r1.token)).json();
     expect(p).toMatchObject({ valor: 30000, extenso: "trezentos reais", situacao: "emitido", emitente: { nome: "Nome de Teste", doc: "11.222.333/0001-81" } });
     expect(p.pagador.doc).toBe(formatarDocumento(cpf));
+    // recibo completo sai assinado
+    expect(p.assinatura).toMatch(/^data:image\/png;base64,/);
 
     // recibo emitido não se edita
     expect((await api("gestao/documentos/" + r1.id, "PUT", { valor: 1 })).status).toBe(409);
@@ -99,7 +103,10 @@ describe("recibo", () => {
     const can = await api("gestao/documentos/" + r1.id + "/cancelar", "POST", { motivo: "Valor errado" });
     expect(can.situacao).toBe("cancelado");
     expect((await api("gestao/dados")).shows.find((x) => x.id === s.id).recebido).toBe(50000);
-    expect((await (await SELF.fetch(BASE + "/api/recibo/" + r1.token)).json()).situacao).toBe("cancelado");
+    const cancelado = await (await SELF.fetch(BASE + "/api/recibo/" + r1.token)).json();
+    expect(cancelado.situacao).toBe("cancelado");
+    // cancelado perde a assinatura
+    expect(cancelado.assinatura).toBe("");
 
     const lista = await api("gestao/documentos?show=" + s.id);
     expect(lista.length).toBe(2);

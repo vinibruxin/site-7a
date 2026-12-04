@@ -74,6 +74,9 @@ p { margin: 0; }
 .quem dt { font-weight: 600; color: var(--tinta-2); }
 .quem dd { margin: 0; font-weight: 600; }
 .assina { display: grid; gap: 6px; padding-top: 56px; }
+/* a base da escrita (o "Vinicius") assenta na linha; a laçada do S passa por baixo, então o nome desce para não encostar */
+.assina img { display: block; width: 230px; max-width: 100%; height: auto; margin: -40px 0 -47px; position: relative; }
+.assina img ~ p { margin-top: 30px; }
 .assina .linha { height: 2px; background: var(--preto); }
 .assina p { font-weight: 600; }
 .assina small { font-size: 14px; color: var(--tinta-2); }
@@ -197,6 +200,7 @@ p { margin: 0; }
           </dl>
         </div>
         <div class="assina">
+          ${d.assinatura ? `<img src="${d.assinatura}" alt="Assinatura de ${esc(e.responsavel || e.nome)}" width="230" height="114">` : ""}
           <div class="linha" aria-hidden="true"></div>
           <p>${ou(e.responsavel || e.nome, "Assinatura")}</p>
           <small>${e.responsavel && e.nome && e.responsavel !== e.nome ? "Por " + esc(e.nome) : "Assinatura de quem recebe"}</small>

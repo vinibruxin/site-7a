@@ -5,6 +5,7 @@
 //   com o login da empresa; depois o número da nota é registrado aqui. Nada sai daqui para a prefeitura.
 // Nenhum dado da 7A (nome, CPF/CNPJ, inscrição) vem preenchido: fica em Ajustes, digitado pela equipe.
 
+import { ASSINATURA } from "./assinatura.js";
 import { agora, auditoria, dataBR, dataOk, hojeSP, json, lerConfig, txt } from "./banco.js";
 
 /* ---------------- CPF e CNPJ ---------------- */
@@ -429,5 +430,7 @@ export async function reciboPublico(env, token) {
     pagador: { nome: linha.pagador_nome, doc: formatarDocumento(linha.pagador_doc), endereco: linha.pagador_endereco, cidade: linha.pagador_cidade },
     emitente: { nome: emit.nome, doc: formatarDocumento(emit.doc), endereco: emit.endereco, cidade: emit.cidade, responsavel: emit.responsavel },
     faltas: faltasEmitente(emit, "recibo"),
+    // a assinatura só vai em recibo completo e válido: rascunho e cancelado saem sem ela
+    assinatura: !faltasEmitente(emit, "recibo").length && linha.situacao !== "cancelado" ? ASSINATURA : "",
   });
 }
