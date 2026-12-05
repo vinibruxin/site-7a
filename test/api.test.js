@@ -538,3 +538,16 @@ describe("pedido do site", () => {
     expect(notas[0].texto).toContain("Local: Sítio");
   });
 });
+
+describe("DJ Ivan Lennon: House & Deep", () => {
+  it("troca o resumo salvo pelo /admin uma vez e mostra o estilo na página", async () => {
+    const salvo = { agenda: [], artistas: { "dj-ivan-lennon": { nome: "DJ Ivan Lennon", resumo: ["Com repertório recheado de sucessos do pop e do pop rock, DJ Ivan Lennon constrói sets modernos."] } } };
+    await env.CONTEUDO.put("conteudo", JSON.stringify(salvo));
+    const html = await (await SELF.fetch(BASE + "/dj-ivan-lennon.html")).text();
+    expect(html).toContain("além de sets de House &amp; Deep, DJ Ivan Lennon");
+    expect(html).toContain("Pop, pop rock e House &amp; Deep");
+    const depois = await env.CONTEUDO.get("conteudo", "json");
+    expect(depois.artistas["dj-ivan-lennon"].resumo[0]).toContain("House & Deep");
+    await env.CONTEUDO.delete("conteudo");
+  });
+});
