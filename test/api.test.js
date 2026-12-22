@@ -1,6 +1,6 @@
 // Fluxos da gestão pela API, dentro do runtime do Workers com D1 e KV locais.
 import { env, SELF } from "cloudflare:test";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { BASE, chave, cliente, entrar, tel } from "./ajuda.js";
 import { hojeSP, somarDias } from "../src/banco.js";
 
@@ -549,5 +549,91 @@ describe("DJ Ivan Lennon: House & Deep", () => {
     const depois = await env.CONTEUDO.get("conteudo", "json");
     expect(depois.artistas["dj-ivan-lennon"].resumo[0]).toContain("House & Deep");
     await env.CONTEUDO.delete("conteudo");
+  });
+});
+
+describe("excluir contratante de vez", () => {
+  it("apaga o cadastro com notas, mensagens e autorizações e sai do Hoje", async () => {
+    const c = await novo({ proxima_data: hojeSP(), proxima_acao: "Responder" });
+    await api(`gestao/contratantes/${c.id}/notas`, "POST", { texto: "teste" });
+    await api("gestao/mensagens/rascunho", "POST", { contratante_id: c.id, texto: "Oi", chave: chave() });
+    expect((await api(`gestao/contratantes/${c.id}/excluir`, "POST", {})).status).toBe(400); // sem confirmar
+    const r = await api(`gestao/contratantes/${c.id}/excluir`, "POST", { confirmo: true });
+    expect(r.status).toBe(200);
+    expect((await api(`gestao/contratantes/${c.id}`)).status).toBe(404);
+    const dados = await api("gestao/dados");
+    expect(dados.fazer.some((x) => x.id === c.id)).toBe(false);
+    const { results } = await env.DB.prepare("SELECT acao FROM auditoria WHERE entidade = 'contratante' AND entidade_id = ?").bind(c.id).all();
+    expect(results.map((x) => x.acao)).toContain("excluiu de vez");
+  });
+  it("com show ligado recusa e manda arquivar", async () => {
+    const c = await novo();
+    await api("gestao/shows", "POST", { data: "2030-06-01", artista: "athos-tibaes", status: "consulta", contratante_id: c.id });
+    const r = await api(`gestao/contratantes/${c.id}/excluir`, "POST", { confirmo: true });
+    expect(r.status).toBe(409);
+    expect(r.erro).toContain("Arquivar");
+  });
+  it("arquivado também pode ser excluído de vez", async () => {
+    const c = await novo();
+    await api(`gestao/contratantes/${c.id}`, "DELETE");
+    expect((await api(`gestao/contratantes/${c.id}/excluir`, "POST", { confirmo: true })).status).toBe(200);
+  });
+});
+
+describe("aviso de pedido novo no WhatsApp", () => {
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await api("gestao/aviso", "PUT", { desligar: true });
+  });
+  const pedir = (nome) => SELF.fetch(BASE + "/api/pedido", {
+    method: "POST",
+    headers: { "content-type": "application/json", "cf-connecting-ip": "10.1.0." + Math.floor(Math.random() * 250) },
+    body: JSON.stringify({ nome, artista: "Ossos do Banquete", evento: "Aniversário", cidade: "Betim", data: "2027-02-28" }),
+  });
+  it("desligado, o pedido entra normalmente e nada é enviado", async () => {
+    const espiao = vi.spyOn(globalThis, "fetch");
+    expect((await pedir("Sem aviso " + Math.random().toString(36).slice(2, 7))).status).toBe(200);
+    expect(espiao.mock.calls.some(([u]) => String(u).includes("callmebot"))).toBe(false);
+  });
+  it("recusa telefone ou chave inválidos e nunca devolve a chave", async () => {
+    expect((await api("gestao/aviso", "PUT", { telefone: "123", chave: "1234567" })).status).toBe(400);
+    expect((await api("gestao/aviso", "PUT", { telefone: "(31) 99223-3295", chave: "" })).status).toBe(400);
+    const r = await api("gestao/aviso", "PUT", { telefone: "(31) 99223-3295", chave: "1234567" });
+    expect(r.ativo).toBe(true);
+    expect(r.telefone).toBe("(31) 99223-3295");
+    expect(JSON.stringify(r)).not.toContain("1234567");
+    const dados = await api("gestao/dados");
+    expect(dados.config.aviso_ativo).toBe(true);
+    expect(dados.config.aviso_chave).toBeUndefined();
+  });
+  it("ligado, cada pedido manda a mensagem com o link da ficha", async () => {
+    await api("gestao/aviso", "PUT", { telefone: "(31) 99223-3295", chave: "1234567" });
+    const enviados = [];
+    const original = globalThis.fetch;
+    vi.spyOn(globalThis, "fetch").mockImplementation((u, o) => {
+      if (String(u).includes("api.callmebot.com")) { enviados.push(String(u)); return Promise.resolve(new Response("Message queued. You will receive it in a few seconds.")); }
+      return original(u, o);
+    });
+    const nome = "Com aviso " + Math.random().toString(36).slice(2, 7);
+    expect((await pedir(nome)).status).toBe(200);
+    await vi.waitFor(() => expect(enviados).toHaveLength(1));
+    const u = new URL(enviados[0]);
+    expect(u.searchParams.get("phone")).toBe("+5531992233295");
+    expect(u.searchParams.get("apikey")).toBe("1234567");
+    const texto = u.searchParams.get("text");
+    expect(texto).toContain("Pedido novo pelo site");
+    expect(texto).toContain("Artista: Ossos do Banquete");
+    expect(texto).toContain("Data: 28/02/2027");
+    const achado = await api(`gestao/contratantes?busca=${encodeURIComponent(nome)}`);
+    expect(texto).toContain(`/admin/#contratante/${achado.itens[0].id}`);
+  });
+  it("teste com chave recusada pelo CallMeBot mostra o erro", async () => {
+    await api("gestao/aviso", "PUT", { telefone: "(31) 99223-3295", chave: "errada1" });
+    const original = globalThis.fetch;
+    vi.spyOn(globalThis, "fetch").mockImplementation((u, o) =>
+      String(u).includes("api.callmebot.com") ? Promise.resolve(new Response("<p>APIKey is invalid.</p>", { status: 203 })) : original(u, o));
+    const r = await api("gestao/aviso/teste", "POST", {});
+    expect(r.status).toBe(502);
+    expect(r.erro).toContain("APIKey is invalid");
   });
 });

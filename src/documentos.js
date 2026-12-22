@@ -6,6 +6,7 @@
 // Nenhum dado da 7A (nome, CPF/CNPJ, inscrição) vem preenchido: fica em Ajustes, digitado pela equipe.
 
 import { ASSINATURA } from "./assinatura.js";
+import { semChave } from "./aviso.js";
 import { agora, auditoria, dataBR, dataOk, hojeSP, json, lerConfig, txt } from "./banco.js";
 
 /* ---------------- CPF e CNPJ ---------------- */
@@ -402,7 +403,7 @@ export async function salvarEmitente(req, env, corpo) {
     ...Object.entries(valores).map(([k, v]) => env.DB.prepare(up).bind(k, v)),
     auditoria(env, req, "alterou os dados da 7A para documentos", "config", null, `${valores.emit_nome} ${valores.emit_doc}`),
   ]);
-  return json({ ...(await lerConfig(env)), email_ativo: !!env.RESEND_API_KEY });
+  return json(semChave({ ...(await lerConfig(env)), email_ativo: !!env.RESEND_API_KEY }));
 }
 
 /* ---------------- recibo público (pelo link com token) ---------------- */

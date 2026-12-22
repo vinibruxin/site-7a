@@ -16,13 +16,13 @@ const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "o
 const DIAS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
     const p = url.pathname;
 
     if (p.startsWith("/api/")) {
       try {
-        return await api(req, env, url);
+        return await api(req, env, url, ctx);
       } catch (e) {
         return json({ erro: "Algo deu errado no servidor. Tente de novo." }, 500);
       }
@@ -285,7 +285,7 @@ function itemMidia(m, reserva) {
 
 /* ---------------- api ---------------- */
 
-async function api(req, env, url) {
+async function api(req, env, url, ctx) {
   const rota = url.pathname.replace(/^\/api\//, "");
   const metodo = req.method;
   // além do cookie SameSite=Strict: pedido que muda dados vindo de outro site é recusado
@@ -296,7 +296,7 @@ async function api(req, env, url) {
     return json((await lerConteudo(env)) || (await conteudoPadrao(env, req)));
   }
   if (rota === "entrar" && metodo === "POST") return entrar(req, env);
-  if (rota === "pedido" && metodo === "POST") return pedidoDoSite(req, env);
+  if (rota === "pedido" && metodo === "POST") return pedidoDoSite(req, env, ctx);
   if (rota.startsWith("proposta/") && metodo === "GET") return propostaPublica(req, env, rota.slice("proposta/".length));
   if (rota.startsWith("recibo/") && metodo === "GET") {
     await prepararBanco(env);
