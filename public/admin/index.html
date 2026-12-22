@@ -221,7 +221,7 @@ a.item:hover { background: var(--grafite-2); }
 .salvar-barra .estado { margin: 0; font-weight: 600; }
 .estado.ok { color: #9BE3A3; }
 .estado.ruim { color: #FF8A8F; }
-.salvar-barra .apagar { margin-left: auto; }
+.salvar-barra .apagar { margin-left: auto; display: flex; gap: 20px; }
 .previa-recibo { margin-top: 20px; max-width: 760px; }
 .previa-recibo h2 { margin: 0 0 6px; }
 .previa-folha { background: var(--offwhite); color: var(--preto); padding: 22px 24px; margin-top: 12px; border-left: 4px solid var(--vermelho); line-height: 1.5; }
@@ -248,6 +248,7 @@ a.item:hover { background: var(--grafite-2); }
 .marcas { border: 0; padding: 0; margin: 0; display: grid; gap: 12px; }
 .marcas legend { font-weight: 600; font-size: 14px; color: var(--cinza); margin-bottom: 12px; padding: 0; }
 .ajustes { display: grid; gap: 20px; max-width: 560px; }
+.passos-aviso { padding-left: 20px; display: grid; gap: 6px; max-width: 560px; }
 .radios { display: grid; gap: 12px; }
 
 
@@ -1266,7 +1267,7 @@ a.item:active { transform: translateX(3px) scale(.99); }
       <div class="salvar-barra">
         <button class="btn" type="button" id="salvar">${novo ? "Cadastrar" : "Salvar"}</button>
         <p class="estado" id="estado" role="status"></p>
-        ${novo || c.arquivado ? "" : '<button class="texto-btn perigo apagar" type="button" id="apagar">Arquivar contratante</button>'}
+        ${novo ? "" : `<span class="apagar">${c.arquivado ? "" : '<button class="texto-btn" type="button" id="apagar">Arquivar</button>'}<button class="texto-btn perigo" type="button" id="excluir-de-vez">Excluir</button></span>`}
       </div></div>
       ${novo ? "" : `
       ${ultimaAut ? `<p class="ajuda">Autorização de contato: <strong>${{ livre: "livre", conversa: "em conversa", pediu_contato: "pediu contato", bloqueado: "bloqueado" }[ultimaAut.situacao] || ultimaAut.situacao}</strong> — ${esc(ultimaAut.prova)}</p>` : `<p class="ajuda">Autorização de contato: ${c.origem === "csv" ? "importado por planilha, sem autorização registrada" : "nenhuma registrada ainda"}. O primeiro contato é sempre manual, com o seu toque.</p>`}
@@ -1327,8 +1328,19 @@ a.item:active { transform: translateX(3px) scale(.99); }
       api("gestao/contratantes/" + c.id, "DELETE").then((r) => {
         if (!r.ok) return estado(r.erro || "Não deu para arquivar.", "ruim");
         D.contratantes = D.contratantes.filter((x) => x.id !== c.id);
+        D.fazer = (D.fazer || []).filter((x) => x.id !== c.id);
         sujo = false; location.hash = "#contratantes";
       });
+    });
+    // excluir de vez: some do sistema (teste, pedido falso, duplicado); com show ou recibo o servidor recusa e sugere arquivar
+    if ($("#excluir-de-vez")) $("#excluir-de-vez").addEventListener("click", () => {
+      if (!confirm(`Excluir ${c.nome} de vez? Some do sistema com o histórico e as anotações, e não dá para desfazer. Para guardar o histórico, use Arquivar.`)) return;
+      api(`gestao/contratantes/${c.id}/excluir`, "POST", { confirmo: true }).then((r) => {
+        if (!r.ok) return estado(r.erro || "Não deu para excluir.", "ruim");
+        D.contratantes = D.contratantes.filter((x) => x.id !== c.id);
+        D.fazer = (D.fazer || []).filter((x) => x.id !== c.id);
+        sujo = false; location.hash = "#contratantes";
+      }).catch(() => estado("Sem conexão. Tente de novo.", "ruim"));
     });
     if ($("#restaurar")) $("#restaurar").addEventListener("click", () => api(`gestao/contratantes/${c.id}/restaurar`, "POST").then(() => recarregar("Restaurado.")));
     if ($("#desbloquear")) $("#desbloquear").addEventListener("click", () => {
@@ -2815,6 +2827,19 @@ a.item:active { transform: translateX(3px) scale(.99); }
         <p class="ajuda" style="margin:0">Para treinar e testar: as mensagens ficam registradas como teste, o WhatsApp não abre, os contratantes não mudam de etapa e nada entra nos números. Campanhas iniciadas em simulação continuam como simulação até o fim.</p>
         <div><button class="btn" type="button" id="salvar">Salvar ajustes</button> <span class="estado" id="estado" role="status"></span></div>
       </form>
+      <h2 class="display">Aviso de pedido novo no WhatsApp</h2>
+      <p class="ajuda">Cada pedido feito no site manda uma mensagem para o seu WhatsApp, com o artista, o evento e o link da ficha. Usa o CallMeBot, que é grátis e só manda para o seu próprio número.</p>
+      <ol class="ajuda passos-aviso">
+        <li>Salve o número <strong>+34 666 38 75 36</strong> nos contatos do celular (qualquer nome, ex.: CallMeBot).</li>
+        <li>Mande para ele, pelo WhatsApp: <strong>I allow callmebot to send me messages</strong></li>
+        <li>Em até 2 minutos chega a sua chave (apikey). Cole abaixo, salve e toque em Enviar teste.</li>
+      </ol>
+      <p class="ajuda" id="aviso-situacao">${D.config.aviso_ativo ? "Aviso ligado." : "Aviso desligado."}</p>
+      <form class="ajustes" id="ficha-aviso" novalidate>
+        <label>WhatsApp que recebe os avisos<input name="telefone" inputmode="tel" placeholder="(31) 99223-3295" autocomplete="off"></label>
+        <label>Chave do CallMeBot (apikey)<input name="chave" autocomplete="off" placeholder="${D.config.aviso_ativo ? "Já salva. Cole outra só para trocar" : "Ex.: 1234567"}"></label>
+        <div><button class="btn" type="button" id="salvar-aviso">Salvar aviso</button> <button class="btn btn-sec" type="button" id="testar-aviso">Enviar teste</button>${D.config.aviso_ativo ? ' <button class="texto-btn perigo" type="button" id="desligar-aviso">Desligar</button>' : ""} <span class="estado" id="estado-aviso" role="status"></span></div>
+      </form>
       <h2 class="display">Dados da 7A para recibos e notas</h2>
       <p class="ajuda">Saem no recibo e no texto da nota fiscal. Nada aqui vem preenchido pelo sistema: confira com o cartão do CNPJ e o cadastro na prefeitura de Betim.</p>
       <form class="ajustes" id="ficha-emit" novalidate>
@@ -2841,6 +2866,32 @@ a.item:active { transform: translateX(3px) scale(.99); }
       const vf = form.pct_fora.value.trim().replace(",", ".");
       const dados = { pct_padrao: v === "" ? "" : Number(v), pct_fora: vf === "" ? "" : Number(vf), base: form.base.value, limite_diario: Number(form.limite_diario.value), intervalo_dias: Number(form.intervalo_dias.value), simulacao: form.simulacao.checked };
       salvar("gestao/config", "PUT", dados, (r) => { D.config = r; sujo = false; estado("Salvo.", "ok"); });
+    });
+    const fa = $("#ficha-aviso"), msgAviso = (t, tipo) => { const e = $("#estado-aviso"); e.textContent = t; e.className = "estado" + (tipo ? " " + tipo : ""); };
+    const situacaoAviso = (r) => {
+      D.config.aviso_ativo = r.ativo;
+      $("#aviso-situacao").textContent = r.ativo ? `Aviso ligado para ${r.telefone}.` + (r.ultimo ? ` Último envio: ${dataCurta(r.ultimo.slice(0, 10))}, ${r.ultimo.endsWith("ok") ? "chegou" : "falhou"}.` : "") : "Aviso desligado.";
+      if (r.telefone) fa.telefone.value = r.telefone;
+    };
+    api("gestao/aviso").then((r) => { if (r._status === 200) situacaoAviso(r); });
+    $("#salvar-aviso").addEventListener("click", () => {
+      msgAviso("Salvando...");
+      api("gestao/aviso", "PUT", { telefone: fa.telefone.value, chave: fa.chave.value.trim() }).then((r) => {
+        if (r.erro) { msgAviso(r.erro, "ruim"); if (fa[r.campo]) fa[r.campo].focus(); return; }
+        fa.chave.value = ""; situacaoAviso(r); msgAviso("Salvo. Toque em Enviar teste para conferir.", "ok");
+      }).catch(() => msgAviso("Sem conexão. Tente de novo.", "ruim"));
+    });
+    $("#testar-aviso").addEventListener("click", () => {
+      msgAviso("Enviando...");
+      api("gestao/aviso/teste", "POST", {}).then((r) => {
+        if (r.erro) return msgAviso(r.erro, "ruim");
+        msgAviso("Enviado. Confira o seu WhatsApp.", "ok");
+        api("gestao/aviso").then(situacaoAviso);
+      }).catch(() => msgAviso("Sem conexão. Tente de novo.", "ruim"));
+    });
+    if ($("#desligar-aviso")) $("#desligar-aviso").addEventListener("click", () => {
+      if (!confirm("Desligar o aviso de pedido novo no WhatsApp?")) return;
+      api("gestao/aviso", "PUT", { desligar: true }).then((r) => { situacaoAviso(r); msgAviso("Desligado.", "ok"); $("#desligar-aviso").remove(); });
     });
     const fe = $("#ficha-emit");
     fe.addEventListener("input", () => { sujo = true; $("#estado-emit").textContent = ""; });

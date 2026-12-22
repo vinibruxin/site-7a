@@ -7,6 +7,7 @@ import { rotasMensagens, rotasModelos } from "./mensagens.js";
 import { indicadores, rotasCampanhas } from "./campanhas.js";
 import { rotasDocumentos, salvarEmitente } from "./documentos.js";
 import { rotasMusicos } from "./musicos.js";
+import { enviarAviso, rotasAviso, semChave, textoPedido } from "./aviso.js";
 
 export { prepararBanco };
 export const STATUS = ["consulta", "reservado", "confirmado", "realizado", "cancelado"];
@@ -112,7 +113,7 @@ export async function gestao(req, env, rota, quem = "equipe") {
       `SELECT ca.id, ca.nome, ca.simulada, SUM(CASE WHEN d.situacao IN ('pendente', 'aberta') OR (d.situacao = 'aguardando' AND d.cobrar_em <= ?) THEN 1 ELSE 0 END) AS na_vez
        FROM campanhas ca LEFT JOIN campanha_destinatarios d ON d.campanha_id = ca.id WHERE ca.status = 'andamento' GROUP BY ca.id ORDER BY ca.criado`
     ).bind(h).all();
-    return json({ contratantes: cs.results, shows: ss.results, fazer: fazer.results, campanhas, indicadores: nums, config: { ...config, email_ativo: !!env.RESEND_API_KEY } });
+    return json({ contratantes: cs.results, shows: ss.results, fazer: fazer.results, campanhas, indicadores: nums, config: semChave({ ...config, email_ativo: !!env.RESEND_API_KEY }) });
   }
 
   if (partes[0] === "contratantes") return rotasContratantes(req, env, partes, corpo, new URL(req.url));
@@ -124,6 +125,8 @@ export async function gestao(req, env, rota, quem = "equipe") {
   // cadastro de artistas e músicos: só a equipe (o agente é barrado em motivoAgente)
   if (partes[0] === "musicos") return rotasMusicos(req, env, partes, corpo, new URL(req.url));
   if (rota === "emitente" && metodo === "PUT") return salvarEmitente(req, env, corpo);
+  // aviso no WhatsApp da equipe a cada pedido do site: só a equipe (o agente é barrado em motivoAgente)
+  if (partes[0] === "aviso") return rotasAviso(req, env, partes, corpo);
   // fila de mensagens: rascunhos prontos para abrir e abertas aguardando a confirmação de envio
   if (rota === "fila" && metodo === "GET") {
     const [rascunhos, abertas, enviadas] = await Promise.all([
@@ -231,7 +234,7 @@ export async function gestao(req, env, rota, quem = "equipe") {
       env.DB.prepare(up).bind("simulacao", simulacao),
       ...(simulacao !== atual.simulacao ? [auditoria(env, req, simulacao === "1" ? "ligou a simulação" : "desligou a simulação", "config", null)] : []),
     ]);
-    return json({ ...(await lerConfig(env)), email_ativo: !!env.RESEND_API_KEY });
+    return json(semChave({ ...(await lerConfig(env)), email_ativo: !!env.RESEND_API_KEY }));
   }
 
   if (partes[0] === "exportar" && metodo === "GET") return exportar(env, req, partes[1]);
@@ -438,7 +441,7 @@ export function duracaoShow(inicio, fim) {
   return [h ? `${h} h` : "", m ? `${m} min` : ""].filter(Boolean).join(" ");
 }
 
-export async function pedidoDoSite(req, env) {
+export async function pedidoDoSite(req, env, ctx) {
   await prepararBanco(env);
   const p = await req.json().catch(() => ({}));
   const nome = txt(p?.nome, 120);
@@ -490,6 +493,12 @@ export async function pedidoDoSite(req, env) {
     env.DB.prepare("INSERT INTO pedidos_ip (ip, quando, assinatura) VALUES (?, ?, ?)").bind(ip, t, assinatura),
     env.DB.prepare("DELETE FROM pedidos_ip WHERE quando < ?").bind(umDia),
   ]);
+  // avisa a equipe no WhatsApp sem segurar a resposta para quem pediu
+  const aviso = enviarAviso(env, textoPedido(new URL(req.url).origin, c.id, { nome, artista, evento, data, horario, cidade, local, convidados }))
+    .then((r) => (r.ok ? null : auditoria(env, req, "aviso no WhatsApp falhou", "contratante", c.id, r.erro).run()))
+    .catch(() => {});
+  if (ctx?.waitUntil) ctx.waitUntil(aviso);
+  else await aviso;
   return json({ ok: true });
 }
 

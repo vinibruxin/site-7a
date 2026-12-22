@@ -48,7 +48,9 @@ export function auditoria(env, req, acao, entidade, id, detalhe = "") {
 // configurações com padrão
 export const CONFIG_PADRAO = { pct_padrao: "", pct_fora: "30", base: "bruto", limite_diario: "20", intervalo_dias: "3", simulacao: "0",
   // dados da 7A para recibos e notas: começam vazios e só a equipe preenche (Ajustes)
-  emit_nome: "", emit_doc: "", emit_im: "", emit_endereco: "", emit_cidade: "", emit_responsavel: "", emit_regime: "" };
+  emit_nome: "", emit_doc: "", emit_im: "", emit_endereco: "", emit_cidade: "", emit_responsavel: "", emit_regime: "",
+  // aviso no WhatsApp da equipe quando chega pedido pelo site (src/aviso.js)
+  aviso_tel: "", aviso_chave: "", aviso_ultimo: "" };
 export async function lerConfig(env) {
   const { results } = await env.DB.prepare("SELECT chave, valor FROM config").all();
   const c = { ...CONFIG_PADRAO };

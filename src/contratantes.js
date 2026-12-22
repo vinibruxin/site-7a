@@ -78,6 +78,7 @@ export async function rotasContratantes(req, env, partes, corpo, url) {
   if (!acao && metodo === "PUT") return atualizar(env, req, c, corpo);
   if (!acao && metodo === "DELETE") return arquivar(env, req, c);
   if (acao === "restaurar" && metodo === "POST") return restaurar(env, req, c);
+  if (acao === "excluir" && metodo === "POST") return excluir(env, req, c, corpo);
   if (acao === "respondeu" && metodo === "POST") return respondeu(env, req, c);
   if (acao === "parar" && metodo === "POST") return parar(env, req, c, corpo);
   if (acao === "desbloquear" && metodo === "POST") return desbloquear(env, req, c, corpo);
@@ -246,6 +247,27 @@ async function arquivar(env, req, c) {
     env.DB.prepare("UPDATE contratantes SET arquivado = ?, atualizado = ? WHERE id = ?").bind(hojeSP(), t, c.id),
     env.DB.prepare("UPDATE campanha_destinatarios SET situacao = 'cancelado', motivo = 'Contratante arquivado', atualizado = ? WHERE contratante_id = ? AND situacao IN ('pendente', 'aguardando')").bind(t, c.id),
     auditoria(env, req, "arquivou", "contratante", c.id, c.nome),
+  ]);
+  return json({ ok: true });
+}
+
+// exclusão de vez: para teste, pedido falso ou cadastro duplicado. Com show ou recibo ligado, só arquivar.
+async function excluir(env, req, c, corpo) {
+  if (corpo?.confirmo !== true) return json({ erro: "Confirme a exclusão." }, 400);
+  const [shows, docs] = await env.DB.batch([
+    env.DB.prepare("SELECT COUNT(*) n FROM shows WHERE contratante_id = ?").bind(c.id),
+    env.DB.prepare("SELECT COUNT(*) n FROM documentos WHERE contratante_id = ?").bind(c.id),
+  ]);
+  if (shows.results[0].n || docs.results[0].n) {
+    return json({ erro: `${c.nome} tem show ou recibo no sistema, então não pode ser excluído de vez. Use Arquivar: sai das listas e o histórico fica guardado.` }, 409);
+  }
+  const apagar = (tabela) => env.DB.prepare(`DELETE FROM ${tabela} WHERE contratante_id = ?`).bind(c.id);
+  await env.DB.batch([
+    // na ordem das referências: eventos apontam para mensagens, mensagens para destinatários
+    apagar("eventos"), apagar("conversa"), apagar("mensagens"), apagar("campanha_destinatarios"),
+    apagar("ultimos_cache"), apagar("consentimentos"), apagar("notas"),
+    env.DB.prepare("DELETE FROM contratantes WHERE id = ?").bind(c.id),
+    auditoria(env, req, "excluiu de vez", "contratante", c.id, c.nome),
   ]);
   return json({ ok: true });
 }
