@@ -74,7 +74,7 @@ npx wrangler secret put AGENTE_TOKEN
 - Rascunhar: `POST /api/gestao/mensagens/previa` monta o texto e mostra avisos (intervalo, limite, bloqueio) sem registrar nada.
 - Cadastrar contratante (`POST /api/gestao/contratantes`) e anotar (`POST /api/gestao/contratantes/:id/notas`).
 - Atualizar a ação: `POST /api/agente/contratantes/:id/acao` com `proxima_acao`, `proxima_data` (AAAA-MM-DD), `etapa` (contatar, contatado, negociando ou perdido) e `nota` opcional. A nota entra no histórico com o prefixo "Évora:".
-- Criar ou alterar consulta de show (`POST /api/gestao/shows`, `PUT /api/gestao/shows/:id`), sempre com status `consulta`. O cachê (em centavos) só entra acima do piso do artista (`PISOS` em `src/agente.js`). Recebido, repasse e despesas ficam de fora.
+- Criar ou alterar consulta de show (`POST /api/gestao/shows`, `PUT /api/gestao/shows/:id`), sempre com status `consulta`. O cachê (em centavos) só entra a partir do piso do artista (`PISOS` em `src/agente.js`); abaixo dele a resposta é 422. Recebido, repasse e despesas ficam de fora.
 - Montar ou atualizar a proposta (`PUT /api/gestao/shows/:id/proposta`), que devolve o token e o link `/proposta/<token>`. A proposta do agente fica com `situacao = aguardando_aprovacao`: a casa não abre o link e o envio não funciona até a equipe aprovar, o que acontece ao salvar a proposta no painel.
 
 **O que fica com a equipe** (o agente recebe 403 com o motivo)
@@ -84,7 +84,34 @@ npx wrangler secret put AGENTE_TOKEN
 
 Quem envia continua sendo uma pessoa: o WhatsApp abre pelo link do painel e o e-mail sai pelo botão da Gestão.
 
-Testes: `test/agente.test.js` cobre a autenticação, o que é lido, o que é recusado e a atualização da ação.
+**Fora da regra** (o agente recebe 422 com `erro` e `codigo`)
+- `intervalo`: a casa já tem mensagem (na fila, aberta ou enviada) há menos de 3 dias (Ajustes > intervalo). Vem também `libera` (AAAA-MM-DD).
+- `teste`: cadastro com nome "Teste" (ou "Casa teste") fica fora do funil.
+- `piso`: cachê abaixo do piso do artista.
+
+Testes: `test/agente.test.js` cobre a autenticação, o que é lido, o que é recusado e a atualização da ação; `test/staging.test.js` cobre, com os dados fictícios do staging, cada trava 403 e cada regra 422.
+
+## Ambiente de teste (staging) para o agente
+
+Cópia da Gestão só na sua máquina, com dados fictícios, para testar o fluxo comercial do agente sem tocar no site nem nos dados reais. Banco e KV próprios (pasta `.wrangler/staging`), sem domínio. Nenhuma mensagem, aviso ou e-mail sai daqui: tudo fica registrado na fila. As páginas respondem com `x-ambiente: staging` e `noindex`.
+
+```bash
+npm install
+npm run staging:preparar   # cria .dev.vars.staging com token do agente e senha do /admin (mostra os dois na tela)
+npm run staging            # http://localhost:8787  (painel em /admin/)
+```
+
+Na primeira chamada entram os dados de exemplo: 2 contratantes fictícios (Casa Exemplo Alfa, que nunca recebeu mensagem, e Bar Exemplo Beta, que recebeu ontem e por isso cai na regra dos 3 dias), um show em consulta da Ossos do Banquete daqui a 20 dias e os pisos Ordem Mor R$ 1.200,00, Athos Tibães R$ 300,00 e Ossos do Banquete R$ 1.500,00. Telefones 9 0000-000x e e-mails `.invalid` não existem.
+
+Exemplo de chamada do agente:
+
+```bash
+curl -H "Authorization: Bearer $AGENTE_TOKEN" http://localhost:8787/api/agente/painel
+```
+
+Para começar do zero: `npm run staging:zerar`. Só os testes do staging: `npm run test:staging`.
+
+O staging não tem deploy: os ids de banco em `env.staging` do `wrangler.jsonc` não existem de propósito, então `wrangler deploy --env staging` falha em vez de criar algo. Se um dia precisar dele na internet, o nome reservado é `site-7a-staging`, com banco e KV novos, criados só depois do ok.
 
 ## Banco de dados e migrações
 

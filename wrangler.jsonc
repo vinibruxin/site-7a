@@ -22,5 +22,19 @@
     { "pattern": "7aprodutora.com.br", "custom_domain": true },
     { "pattern": "www.7aprodutora.com.br", "custom_domain": true }
   ],
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // AMBIENTE DE TESTE (staging) da Gestão, para testar o agente comercial com dados fictícios.
+  // Roda só na máquina: npm run staging (wrangler dev --env staging --local). Banco e KV próprios, locais,
+  // sem domínio e sem os bancos de produção. Os ids abaixo não existem na Cloudflare de propósito:
+  // um "wrangler deploy --env staging" falha em vez de criar algo. Senha e token vêm de .dev.vars.staging.
+  "env": {
+    "staging": {
+      "name": "site-7a-staging",
+      "workers_dev": false,
+      "routes": [],
+      "kv_namespaces": [{ "binding": "CONTEUDO", "id": "00000000000000000000000000staging" }],
+      "d1_databases": [{ "binding": "DB", "database_name": "site-7a-staging", "database_id": "00000000-0000-0000-0000-00000staging" }],
+      "vars": { "AMBIENTE": "staging" }
+    }
+  }
 }

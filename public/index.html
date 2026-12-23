@@ -734,7 +734,7 @@ a { color: inherit; }
               <option>Bar ou casa de show</option><option>Festival</option><option>Evento de empresa</option><option>Festa particular</option><option>Outro</option>
             </select></div>
           <div class="celula"><label for="f-data">Data</label><input id="f-data" name="data" type="date"></div>
-          <div class="celula"><label for="f-cidade">Cidade</label><input id="f-cidade" name="cidade" type="text" placeholder="Betim" autocomplete="address-level2"></div>
+          <div class="celula"><label for="f-cidade">Cidade</label><input id="f-cidade" name="cidade" type="text" placeholder="Sua cidade" autocomplete="address-level2"></div>
           <div class="celula"><label for="f-nome">Seu nome</label><input id="f-nome" name="nome" type="text" autocomplete="name"></div>
           <div class="celula envio"><a id="enviar-whats" href="https://wa.me/5531992233295" target="_blank" rel="noopener">Enviar no WhatsApp</a></div>
         </div>
@@ -867,6 +867,13 @@ a { color: inherit; }
   form.addEventListener("input", montar);
   form.addEventListener("change", montar);
   form.addEventListener("submit", function (e) { e.preventDefault(); });
+  // o pedido também entra na Gestão e avisa a equipe (WhatsApp e e-mail); não atrasa a abertura do WhatsApp
+  botao.addEventListener("click", function () {
+    try {
+      fetch("/api/pedido", { method: "POST", keepalive: true, headers: { "content-type": "application/json" },
+        body: JSON.stringify({ nome: v("f-nome"), artista: v("f-artista"), evento: v("f-evento"), data: v("f-data"), cidade: v("f-cidade") }) }).catch(function () {});
+    } catch (e) {}
+  });
   try {
     var pedido = new URLSearchParams(location.search).get("artista");
     if (pedido) { Array.prototype.forEach.call(campoArtista.options, function (o) { if (o.text === pedido) campoArtista.value = o.text; }); }

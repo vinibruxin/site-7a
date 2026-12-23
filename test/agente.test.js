@@ -73,10 +73,10 @@ describe("o que fica com a equipe", () => {
     expect(consulta.id).toBeTypeOf("number");
     expect(consulta.status).toBe("consulta");
   });
-  it("cachê só acima do piso do artista", async () => {
-    expect((await novoShow({ cache: 100000 })).status).toBe(403); // Ossos do Banquete: piso R$ 1.500,00
-    expect((await novoShow({ cache: 0 })).status).toBe(403);
-    expect((await novoShow({ artista: "aenima", cache: 59999 })).status).toBe(403); // piso R$ 600,00
+  it("cachê só acima do piso do artista (abaixo do piso: 422)", async () => {
+    expect((await novoShow({ cache: 100000 })).status).toBe(422); // Ossos do Banquete: piso R$ 1.500,00
+    expect((await novoShow({ cache: 0 })).status).toBe(422);
+    expect((await novoShow({ artista: "aenima", cache: 59999 })).status).toBe(422); // piso R$ 600,00
     expect((await novoShow({ artista: "", artista_texto: "Banda de fora", cache: 500000 })).status).toBe(403); // sem piso cadastrado
     const ok = await novoShow({ artista: "aenima", cache: 60000 });
     expect(ok.id).toBeTypeOf("number");
@@ -85,7 +85,7 @@ describe("o que fica com a equipe", () => {
   it("alterar show pelo agente exige cachê e só se for consulta", async () => {
     const show = await novoShow({ cache: 150000 });
     expect((await agente(`gestao/shows/${show.id}`, "PUT", { artista: "ossos-do-banquete", contratante_id: casaId, cidade: "Betim" })).status).toBe(403);
-    expect((await agente(`gestao/shows/${show.id}`, "PUT", { artista: "ossos-do-banquete", contratante_id: casaId, cidade: "Betim", cache: 140000 })).status).toBe(403);
+    expect((await agente(`gestao/shows/${show.id}`, "PUT", { artista: "ossos-do-banquete", contratante_id: casaId, cidade: "Betim", cache: 140000 })).status).toBe(422);
     const r = await agente(`gestao/shows/${show.id}`, "PUT", { artista: "ossos-do-banquete", contratante_id: casaId, cidade: "Betim", cache: 160000 });
     expect(r.cache).toBe(160000);
   });
@@ -101,7 +101,7 @@ describe("piso acertado com uma casa", () => {
     const outra = await api("gestao/contratantes", "POST", { nome: "Outra Casa " + Math.random().toString(36).slice(2, 8), contato: "Rafa", cidade: "Betim", telefone: tel(), tipo: "casa" });
     const reg = await api(`gestao/contratantes/${topo.id}/ultimo-cache`, "POST", { artista: "aenima", valor: 80000, origem: "Pagamento do show de 04/03/2025" });
     expect(reg.ok).toBe(true);
-    expect((await agente("gestao/shows", "POST", { data: somarDias(hojeSP(), 50), artista: "aenima", contratante_id: topo.id, cidade: "Nova Lima", cache: 70000 })).status).toBe(403);
+    expect((await agente("gestao/shows", "POST", { data: somarDias(hojeSP(), 50), artista: "aenima", contratante_id: topo.id, cidade: "Nova Lima", cache: 70000 })).status).toBe(422);
     expect((await agente("gestao/shows", "POST", { data: somarDias(hojeSP(), 50), artista: "aenima", contratante_id: topo.id, cidade: "Nova Lima", cache: 80000 })).id).toBeTypeOf("number");
     expect((await agente("gestao/shows", "POST", { data: somarDias(hojeSP(), 50), artista: "aenima", contratante_id: outra.id, cidade: "Betim", cache: 70000 })).id).toBeTypeOf("number");
     expect((await api(`gestao/contratantes/${topo.id}`)).ultimos_cache[0].valor).toBe(80000);
@@ -125,7 +125,7 @@ describe("piso acertado com uma casa", () => {
     expect(ultimo.valor).toBe(90000);
     expect(ultimo.origem.startsWith("Show confirmado em")).toBe(true);
     // a Évora agora não fecha abaixo de R$ 900,00 com essa casa
-    expect((await agente("gestao/shows", "POST", { data: somarDias(hojeSP(), 70), artista: "aenima", contratante_id: casaId, cidade: "Betim", cache: 85000 })).status).toBe(403);
+    expect((await agente("gestao/shows", "POST", { data: somarDias(hojeSP(), 70), artista: "aenima", contratante_id: casaId, cidade: "Betim", cache: 85000 })).status).toBe(422);
   });
 });
 

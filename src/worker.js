@@ -7,6 +7,7 @@ import { CASTING, fichaKitDoSite, gestao, pedidoDoSite, propostaPublica, showsPu
 import { agenteAutorizado, motivoAgente, rotasAgente } from "./agente.js";
 import { reciboPublico } from "./documentos.js";
 import { prepararBanco } from "./banco.js";
+import { ehStaging } from "./staging.js";
 
 const CHAVE = "conteudo";
 const SESSAO_DIAS = 7;
@@ -17,47 +18,59 @@ const DIAS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sáb
 
 export default {
   async fetch(req, env, ctx) {
-    const url = new URL(req.url);
-    const p = url.pathname;
-
-    if (p.startsWith("/api/")) {
-      try {
-        return await api(req, env, url, ctx);
-      } catch (e) {
-        return json({ erro: "Algo deu errado no servidor. Tente de novo." }, 500);
-      }
-    }
-
-    // a Gestão virou a página principal do /admin; o endereço antigo continua valendo (o navegador mantém o #seção)
-    if (p === "/admin/gestao" || p === "/admin/gestao.html") return Response.redirect(new URL("/admin/" + url.search, req.url).toString(), 301);
-
-    // recibo e proposta: a página é fixa e busca os dados pelo token do endereço
-    const fixa = p.match(/^\/(proposta|recibo)\/[a-f0-9]{24}$/);
-    if (fixa) {
-      const r = await env.ASSETS.fetch(new Request(new URL("/" + fixa[1], req.url)));
+    // ambiente de teste: nenhuma página entra no Google e toda resposta diz que é staging
+    if (ehStaging(env)) {
+      const r = await site(req, env, ctx);
       const h = new Headers(r.headers);
-      h.set("x-robots-tag", "noindex");
-      h.set("cache-control", "no-cache");
-      return new Response(r.body, { status: r.status, headers: h });
+      h.set("x-robots-tag", "noindex, nofollow");
+      h.set("x-ambiente", "staging");
+      return new Response(r.body, { status: r.status, statusText: r.statusText, headers: h });
     }
-
-    const resp = await env.ASSETS.fetch(req);
-    const tipo = resp.headers.get("content-type") || "";
-    if (!tipo.includes("text/html") || p.startsWith("/admin")) return comCache(resp, p);
-
-    // conteúdo do /admin (KV) e shows da gestão (D1) são buscados ao mesmo tempo, não um depois do outro
-    const [salvo, doSistema] = await Promise.all([lerConteudo(env), showsPublicos(env, hojeSP()).catch(() => [])]);
-    // antes do primeiro salvar no /admin vale o conteúdo padrão (dados/padrao.json)
-    let conteudo = { ...(salvo || (await conteudoPadrao(env, req))) };
-    // shows confirmados no sistema de gestão entram na agenda do site junto com os da aba Agenda
-    if (doSistema.length) conteudo.agenda = [...(conteudo.agenda || []), ...doSistema];
-    const slug = p === "/" || p === "/index.html" || p === "/index" ? "" : p.replace(/^\//, "").replace(/\.html$/, "");
-    const r = slug ? reescreverArtista(resp, conteudo, slug) : reescreverInicio(resp, conteudo);
-    const h = new Headers(r.headers);
-    h.set("cache-control", "no-cache");
-    return new Response(r.body, { status: r.status, headers: h });
+    return site(req, env, ctx);
   },
 };
+
+async function site(req, env, ctx) {
+  const url = new URL(req.url);
+  const p = url.pathname;
+
+  if (p.startsWith("/api/")) {
+    try {
+      return await api(req, env, url, ctx);
+    } catch (e) {
+      return json({ erro: "Algo deu errado no servidor. Tente de novo." }, 500);
+    }
+  }
+
+  // a Gestão virou a página principal do /admin; o endereço antigo continua valendo (o navegador mantém o #seção)
+  if (p === "/admin/gestao" || p === "/admin/gestao.html") return Response.redirect(new URL("/admin/" + url.search, req.url).toString(), 301);
+
+  // recibo e proposta: a página é fixa e busca os dados pelo token do endereço
+  const fixa = p.match(/^\/(proposta|recibo)\/[a-f0-9]{24}$/);
+  if (fixa) {
+    const r = await env.ASSETS.fetch(new Request(new URL("/" + fixa[1], req.url)));
+    const h = new Headers(r.headers);
+    h.set("x-robots-tag", "noindex");
+    h.set("cache-control", "no-cache");
+    return new Response(r.body, { status: r.status, headers: h });
+  }
+
+  const resp = await env.ASSETS.fetch(req);
+  const tipo = resp.headers.get("content-type") || "";
+  if (!tipo.includes("text/html") || p.startsWith("/admin")) return comCache(resp, p);
+
+  // conteúdo do /admin (KV) e shows da gestão (D1) são buscados ao mesmo tempo, não um depois do outro
+  const [salvo, doSistema] = await Promise.all([lerConteudo(env), showsPublicos(env, hojeSP()).catch(() => [])]);
+  // antes do primeiro salvar no /admin vale o conteúdo padrão (dados/padrao.json)
+  let conteudo = { ...(salvo || (await conteudoPadrao(env, req))) };
+  // shows confirmados no sistema de gestão entram na agenda do site junto com os da aba Agenda
+  if (doSistema.length) conteudo.agenda = [...(conteudo.agenda || []), ...doSistema];
+  const slug = p === "/" || p === "/index.html" || p === "/index" ? "" : p.replace(/^\//, "").replace(/\.html$/, "");
+  const r = slug ? reescreverArtista(resp, conteudo, slug) : reescreverInicio(resp, conteudo);
+  const h = new Headers(r.headers);
+  h.set("cache-control", "no-cache");
+  return new Response(r.body, { status: r.status, headers: h });
+}
 
 /* ---------------- cache dos arquivos ---------------- */
 
@@ -320,7 +333,7 @@ async function api(req, env, url, ctx) {
     if (!rota.startsWith("gestao/")) return json({ erro: "Esta rota não está liberada para o agente." }, 403);
     const corpo = metodo === "POST" || metodo === "PUT" ? await req.clone().json().catch(() => ({})) : null;
     const motivo = await motivoAgente(env, metodo, rota.slice("gestao/".length), corpo);
-    if (motivo) return json({ erro: motivo }, 403);
+    if (motivo) return typeof motivo === "string" ? json({ erro: motivo }, 403) : json(motivo.libera ? { erro: motivo.erro, codigo: motivo.codigo, libera: motivo.libera } : { erro: motivo.erro, codigo: motivo.codigo }, motivo.status);
   }
 
   if (rota === "sessao" && metodo === "GET") return json({ ok: true });

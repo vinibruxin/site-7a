@@ -5,6 +5,9 @@
 
 import { agora, auditoria, json, lerConfig, txt } from "./banco.js";
 import { formatarTelefone, normalizarTelefone } from "./telefone.js";
+import { ehStaging } from "./staging.js";
+
+const NADA_SAI = "Ambiente de teste: nenhum aviso sai daqui.";
 
 const API = "https://api.callmebot.com/whatsapp.php";
 const UP = "INSERT INTO config (chave, valor) VALUES (?, ?) ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor";
@@ -22,6 +25,7 @@ export function estadoAviso(config) {
 
 // { ok: true } ou { ok: false, erro }; não lança erro, para nunca derrubar o pedido do site
 export async function enviarAviso(env, texto, config) {
+  if (ehStaging(env)) return { ok: false, erro: NADA_SAI };
   const c = config || (await lerConfig(env));
   if (!c.aviso_tel || !c.aviso_chave) return { ok: false, erro: "Aviso desligado: falta o telefone ou a chave." };
   const link = `${API}?phone=%2B${c.aviso_tel}&apikey=${encodeURIComponent(c.aviso_chave)}&text=${encodeURIComponent(texto)}`;
@@ -93,6 +97,7 @@ const REMETENTE_AVISO = "Site 7A <propostas@7aprodutora.com.br>";
 
 // { ok: true } ou { ok: false, erro }; não lança erro, para nunca derrubar o pedido do site
 export async function enviarAvisoEmail(env, { assunto, texto, responderPara }) {
+  if (ehStaging(env)) return { ok: false, erro: NADA_SAI };
   if (!env.RESEND_API_KEY) return { ok: false, erro: "Aviso por e-mail desligado: falta a chave do Resend na Cloudflare." };
   const e = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const corpo = String(texto || "").replace(/\*/g, "");
