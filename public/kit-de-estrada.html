@@ -493,8 +493,8 @@ input:checked + .marcar .caixa::after, input:checked + .caixa::after { transform
     </div>
 
     <div class="conta" id="conta" aria-live="polite" data-revela style="--d:2">
-      <div><p class="linha1" id="conta-1">Nada escolhido ainda</p><p class="linha2" id="conta-2">Marque o kit completo ou as peças de que a banda precisa.</p></div>
-      <a class="btn" href="#servicos" id="ir-ficha">Abrir a ficha</a>
+      <div><p class="linha1" id="conta-1">Nada escolhido ainda</p><p class="linha2" id="conta-2">Marque o kit completo ou as peças de que a banda precisa. Sem escolha, a ficha abre no kit completo.</p></div>
+      <a class="btn" href="/kit-de-estrada-ficha?servico=kit" id="ir-ficha">Abrir a ficha</a>
     </div>
     <p class="condicoes" data-revela style="--d:3">No Pix, metade para começar e metade na entrega. No cartão, o kit completo sai em até 10x de R$ 70. O prazo conta a partir do dia em que a 7A recebe a ficha completa, as fotos e o primeiro pagamento. Artistas do casting da 7A não pagam por essas peças.</p>
   </section>
@@ -548,9 +548,9 @@ input:checked + .marcar .caixa::after, input:checked + .caixa::after { transform
     $("s-kit").checked = escolhidos().length === 3;
     if (!p) {
       $("conta-1").textContent = "Nada escolhido ainda";
-      $("conta-2").textContent = "Marque o kit completo ou as peças de que a banda precisa.";
+      $("conta-2").textContent = "Marque o kit completo ou as peças de que a banda precisa. Sem escolha, a ficha abre no kit completo.";
       $("escolha-curta").innerHTML = "<b>Kit de Estrada</b>";
-      $("ir-ficha").href = "#servicos";
+      $("ir-ficha").href = FICHA + "?servico=kit";
     } else {
       $("conta-1").textContent = p.nome + " · " + reais(p.preco);
       $("conta-2").innerHTML = (p.separado ? "No Pix, ou " + KIT.parcela + ". Economia de <b>" + reais(p.separado - p.preco) + "</b> sobre as peças separadas. " : (p.lista.length === 2 ? "Com a terceira peça, o kit completo sai por " + reais(KIT.preco) + ". " : "")) + "Entrega em " + p.prazo + " dias úteis.";
@@ -564,9 +564,6 @@ input:checked + .marcar .caixa::after, input:checked + .caixa::after { transform
     var marcar = $("s-kit").checked;
     caixas.forEach(function (c) { c.checked = marcar; });
     mostrar(true);
-  });
-  $("ir-ficha").addEventListener("click", function (e) {
-    if (!escolhidos().length) { e.preventDefault(); $("conta-2").textContent = "Escolham pelo menos uma peça antes de abrir a ficha."; }
   });
   var q = (location.search.match(/[?&]servico=([a-z,-]+)/) || [])[1];
   if (q) { var m = { identidade: "id", presskit: "pk", "press-kit": "pk", rider: "rd", kit: "id,pk,rd" }; q.split(",").map(function (s) { return m[s] || s; }).join(",").split(",").forEach(function (k) { var c = document.querySelector('[data-serv="' + k + '"]'); if (c) c.checked = true; }); }
