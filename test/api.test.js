@@ -637,3 +637,19 @@ describe("aviso de pedido novo no WhatsApp", () => {
     expect(r.erro).toContain("APIKey is invalid");
   });
 });
+
+describe("ficha do Kit de Estrada com cópia por e-mail", () => {
+  const mandar = (corpo) => SELF.fetch(BASE + "/api/kit-ficha", {
+    method: "POST",
+    headers: { "content-type": "application/json", "cf-connecting-ip": "10.2.0." + Math.floor(Math.random() * 250) },
+    body: JSON.stringify(corpo),
+  });
+  it("ficha completa é aceita", async () => {
+    const r = await mandar({ nome: "Banda " + Math.random().toString(36).slice(2, 7), pedido: "Kit completo · R$ 697", email: "banda@ex.com", texto: "♦️ Ficha do Kit de Estrada com as respostas da banda." });
+    expect(r.status).toBe(200);
+  });
+  it("sem nome ou sem texto é recusada", async () => {
+    expect((await mandar({ nome: "", texto: "x".repeat(40) })).status).toBe(400);
+    expect((await mandar({ nome: "Banda", texto: "curto" })).status).toBe(400);
+  });
+});

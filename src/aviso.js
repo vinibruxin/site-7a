@@ -84,3 +84,36 @@ export async function rotasAviso(req, env, partes, corpo) {
   }
   return json({ erro: "Rota não encontrada." }, 404);
 }
+
+/* ---------------- aviso por e-mail (Resend) ---------------- */
+
+// cópia por e-mail de cada pedido do site e de cada ficha do Kit de Estrada, para a caixa da 7A
+export const EMAIL_EQUIPE = "contato@7aprodutora.com.br";
+const REMETENTE_AVISO = "Site 7A <propostas@7aprodutora.com.br>";
+
+// { ok: true } ou { ok: false, erro }; não lança erro, para nunca derrubar o pedido do site
+export async function enviarAvisoEmail(env, { assunto, texto, responderPara }) {
+  if (!env.RESEND_API_KEY) return { ok: false, erro: "Aviso por e-mail desligado: falta a chave do Resend na Cloudflare." };
+  const e = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const corpo = String(texto || "").replace(/\*/g, "");
+  const html = `<div style="background:#0A0A0A;padding:28px 20px;font-family:Montserrat,Arial,sans-serif;color:#F2EFEA">
+  <div style="max-width:560px;margin:0 auto">
+    <p style="font:400 22px/1 Impact,'Arial Narrow',sans-serif;text-transform:uppercase;margin:0 0 24px">7A Produtora</p>
+    <p style="font-size:15px;line-height:1.6;margin:0;white-space:pre-line">${e(corpo)}</p>
+  </div></div>`;
+  const msg = { from: REMETENTE_AVISO, to: [EMAIL_EQUIPE], subject: assunto, html, text: corpo };
+  if (responderPara && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(responderPara)) msg.reply_to = responderPara;
+  try {
+    const r = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { authorization: "Bearer " + env.RESEND_API_KEY, "content-type": "application/json" },
+      body: JSON.stringify(msg),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (r.ok) return { ok: true };
+    const d = await r.json().catch(() => ({}));
+    return { ok: false, erro: "O Resend recusou o aviso: " + (d.message || r.status) };
+  } catch {
+    return { ok: false, erro: "Não consegui falar com o Resend agora." };
+  }
+}
