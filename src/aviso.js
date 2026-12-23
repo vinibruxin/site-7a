@@ -49,6 +49,7 @@ export function textoPedido(origem, id, p) {
     "♦️ *Pedido novo pelo site da 7A*",
     "",
     p.nome ? `Quem: ${p.nome}` : "",
+    p.telefone ? `WhatsApp: ${p.telefone}${p.telNorm ? ` (https://wa.me/${p.telNorm})` : ""}` : "",
     `Artista: ${p.artista}`,
     `Evento: ${p.evento}`,
     p.data ? `Data: ${p.data.split("-").reverse().join("/")}` : "",

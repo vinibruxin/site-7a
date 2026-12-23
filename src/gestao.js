@@ -8,6 +8,7 @@ import { indicadores, rotasCampanhas } from "./campanhas.js";
 import { rotasDocumentos, salvarEmitente } from "./documentos.js";
 import { rotasMusicos } from "./musicos.js";
 import { ehStaging } from "./staging.js";
+import { formatarTelefone, normalizarTelefone } from "./telefone.js";
 import { enviarAviso, enviarAvisoEmail, rotasAviso, semChave, textoPedido } from "./aviso.js";
 
 export { prepararBanco };
@@ -452,9 +453,14 @@ export async function pedidoDoSite(req, env, ctx) {
   const cidade = txt(p?.cidade, 80);
   const data = dataOk(p?.data);
   if (!artista || !evento) return json({ ok: false }, 400);
+  // WhatsApp de quem pediu: vale o que der para ler; fora do formato, guarda o texto como veio
+  const telBruto = txt(p?.telefone, 40);
+  const tel = normalizarTelefone(telBruto);
+  const telNorm = tel.ok ? tel.numero : "";
+  const telefone = telNorm ? formatarTelefone(telNorm) : telBruto;
 
   const ip = req.headers.get("cf-connecting-ip") || "local";
-  const assinatura = [nome, artista, evento, cidade, data, String(p?.local || "").slice(0, 120)].join("|").toLowerCase();
+  const assinatura = [nome, artista, evento, cidade, data, String(p?.local || "").slice(0, 120), telNorm || telBruto].join("|").toLowerCase();
   const umaHora = new Date(Date.now() - 3600e3).toISOString();
   const umDia = new Date(Date.now() - 86400e3).toISOString();
   const [porIp, repetido, noDia] = await env.DB.batch([
@@ -476,6 +482,8 @@ export async function pedidoDoSite(req, env, ctx) {
   const tipo = TIPO_DO_EVENTO[evento] || (p?.particular ? "particular" : "outro");
   const detalhe = [
     `Pedido pelo site: ${artista}`,
+    nome ? `Quem pediu: ${nome}` : "",
+    telefone ? `WhatsApp: ${telefone}` : "",
     `Evento: ${evento}`,
     data ? `Data: ${data.split("-").reverse().join("/")}` : "",
     horario ? `Horário: ${horario}` : "",
@@ -484,10 +492,12 @@ export async function pedidoDoSite(req, env, ctx) {
     convidados ? `Convidados: ${convidados}` : "",
   ].filter(Boolean).join(". ");
   const titulo = nome || `Pedido do site (${cidade || evento})`;
+  // o mesmo WhatsApp já cadastrado em outro contratante: o pedido entra assim mesmo, com o número só no texto e um aviso na nota
+  const jaTem = telNorm ? await env.DB.prepare("SELECT id, nome FROM contratantes WHERE telefone_norm = ?").bind(telNorm).first() : null;
   const c = await env.DB.prepare(
-    `INSERT INTO contratantes (nome, tipo, contato, cidade, etapa, proxima_acao, proxima_data, origem, obs, criado, atualizado)
-     VALUES (?, ?, ?, ?, 'contatar', 'Responder pedido do site no WhatsApp', ?, 'site', '', ?, ?) RETURNING id`
-  ).bind(titulo, tipo, nome, cidade, t.slice(0, 10), t, t).first();
+    `INSERT INTO contratantes (nome, tipo, contato, telefone, telefone_norm, cidade, etapa, proxima_acao, proxima_data, origem, obs, criado, atualizado)
+     VALUES (?, ?, ?, ?, ?, ?, 'contatar', 'Responder pedido do site no WhatsApp', ?, 'site', ?, ?, ?) RETURNING id`
+  ).bind(titulo, tipo, nome, telefone, jaTem ? "" : telNorm, cidade, t.slice(0, 10), jaTem ? `Mesmo WhatsApp do contratante "${jaTem.nome}" (#${jaTem.id}).` : "", t, t).first();
   await env.DB.batch([
     env.DB.prepare("INSERT INTO notas (contratante_id, texto, criado) VALUES (?, ?, ?)").bind(c.id, detalhe + ".", t),
     // quem pede pelo site autoriza o contato sobre o pedido; fica a prova
@@ -496,7 +506,7 @@ export async function pedidoDoSite(req, env, ctx) {
     env.DB.prepare("DELETE FROM pedidos_ip WHERE quando < ?").bind(umDia),
   ]);
   // avisa a equipe no WhatsApp e por e-mail sem segurar a resposta para quem pediu
-  const texto = textoPedido(new URL(req.url).origin, c.id, { nome, artista, evento, data, horario, cidade, local, convidados });
+  const texto = textoPedido(new URL(req.url).origin, c.id, { nome, telefone, telNorm, artista, evento, data, horario, cidade, local, convidados });
   const aviso = Promise.all([
     enviarAviso(env, texto)
       .then((r) => (r.ok ? null : auditoria(env, req, "aviso no WhatsApp falhou", "contratante", c.id, r.erro).run()))

@@ -653,3 +653,32 @@ describe("ficha do Kit de Estrada com cópia por e-mail", () => {
     expect((await mandar({ nome: "Banda", texto: "curto" })).status).toBe(400);
   });
 });
+
+describe("pedido do site com o WhatsApp de quem pediu", () => {
+  const pedir = (corpo) => SELF.fetch(BASE + "/api/pedido", {
+    method: "POST",
+    headers: { "content-type": "application/json", "cf-connecting-ip": "10.3.0." + Math.floor(Math.random() * 250) },
+    body: JSON.stringify({ artista: "Ænima", evento: "Bar ou casa de show", cidade: "Betim", ...corpo }),
+  });
+  it("guarda nome e WhatsApp na ficha e na nota", async () => {
+    const nome = "Quem pediu " + Math.random().toString(36).slice(2, 7);
+    const t = tel();
+    expect((await pedir({ nome, telefone: t })).status).toBe(200);
+    const achado = await api(`gestao/contratantes?busca=${encodeURIComponent(nome)}`);
+    expect(achado.itens).toHaveLength(1);
+    expect(achado.itens[0].contato).toBe(nome);
+    expect(achado.itens[0].telefone_norm).toBe("55" + t.replace(/\D/g, ""));
+    const notas = await api(`gestao/contratantes/${achado.itens[0].id}/notas`);
+    expect(notas[0].texto).toContain(`Quem pediu: ${nome}`);
+    expect(notas[0].texto).toContain("WhatsApp: (31)");
+  });
+  it("WhatsApp já cadastrado em outro contratante não derruba o pedido", async () => {
+    const t = tel();
+    const a = "Primeiro " + Math.random().toString(36).slice(2, 7), b = "Segundo " + Math.random().toString(36).slice(2, 7);
+    expect((await pedir({ nome: a, telefone: t })).status).toBe(200);
+    expect((await pedir({ nome: b, telefone: t })).status).toBe(200);
+    const segundo = (await api(`gestao/contratantes?busca=${encodeURIComponent(b)}`)).itens[0];
+    expect(segundo.telefone_norm).toBe("");
+    expect(segundo.obs).toContain(a);
+  });
+});
