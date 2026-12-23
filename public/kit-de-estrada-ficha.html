@@ -927,7 +927,15 @@ input:checked + .marcar .caixa::after, input:checked + .caixa::after { transform
     atualizarEnvio();
     if (!conferir(true)) { e.preventDefault(); return; }
     if (!pedido()) { e.preventDefault(); $("falta").textContent = "Escolha as peças do pedido lá em cima."; return; }
+    copiaPorEmail();
   });
+  $("enviar-email").addEventListener("click", function () { if (pedido()) copiaPorEmail(); });
+  /* Cópia da ficha no e-mail da 7A, além do WhatsApp; o servidor ignora a mesma ficha mandada duas vezes. */
+  function copiaPorEmail() {
+    var p = pedido();
+    var corpo = JSON.stringify({ nome: val("f-nome"), pedido: p ? p.nome + " · " + reais(p.preco) : "", email: val("f-email"), texto: montarTexto() });
+    try { fetch("/api/kit-ficha", { method: "POST", headers: { "content-type": "application/json" }, body: corpo, keepalive: true }).catch(function () {}); } catch (err) {}
+  }
   $("copiar").addEventListener("click", function () {
     var t = montarTexto();
     (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { $("aviso-envio").textContent = "Texto copiado. Cole na conversa com a 7A."; }, function () { $("aviso-envio").textContent = "Não deu para copiar neste aparelho. Use o botão do WhatsApp."; });

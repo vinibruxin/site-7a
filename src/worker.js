@@ -3,7 +3,7 @@
 // Sem nada salvo no KV, o site mostra o que está em public/ (gerado por ferramentas/gera_artistas.py).
 // O sistema de gestão (/admin/, arquivo public/admin/index.html) fica em src/gestao.js, com os dados no D1 DB.
 
-import { CASTING, gestao, pedidoDoSite, propostaPublica, showsPublicos } from "./gestao.js";
+import { CASTING, fichaKitDoSite, gestao, pedidoDoSite, propostaPublica, showsPublicos } from "./gestao.js";
 import { agenteAutorizado, motivoAgente, rotasAgente } from "./agente.js";
 import { reciboPublico } from "./documentos.js";
 import { prepararBanco } from "./banco.js";
@@ -297,6 +297,7 @@ async function api(req, env, url, ctx) {
   }
   if (rota === "entrar" && metodo === "POST") return entrar(req, env);
   if (rota === "pedido" && metodo === "POST") return pedidoDoSite(req, env, ctx);
+  if (rota === "kit-ficha" && metodo === "POST") return fichaKitDoSite(req, env, ctx);
   if (rota.startsWith("proposta/") && metodo === "GET") return propostaPublica(req, env, rota.slice("proposta/".length));
   if (rota.startsWith("recibo/") && metodo === "GET") {
     await prepararBanco(env);

@@ -7,7 +7,7 @@ import { rotasMensagens, rotasModelos } from "./mensagens.js";
 import { indicadores, rotasCampanhas } from "./campanhas.js";
 import { rotasDocumentos, salvarEmitente } from "./documentos.js";
 import { rotasMusicos } from "./musicos.js";
-import { enviarAviso, rotasAviso, semChave, textoPedido } from "./aviso.js";
+import { enviarAviso, enviarAvisoEmail, rotasAviso, semChave, textoPedido } from "./aviso.js";
 
 export { prepararBanco };
 export const STATUS = ["consulta", "reservado", "confirmado", "realizado", "cancelado"];
@@ -493,9 +493,49 @@ export async function pedidoDoSite(req, env, ctx) {
     env.DB.prepare("INSERT INTO pedidos_ip (ip, quando, assinatura) VALUES (?, ?, ?)").bind(ip, t, assinatura),
     env.DB.prepare("DELETE FROM pedidos_ip WHERE quando < ?").bind(umDia),
   ]);
-  // avisa a equipe no WhatsApp sem segurar a resposta para quem pediu
-  const aviso = enviarAviso(env, textoPedido(new URL(req.url).origin, c.id, { nome, artista, evento, data, horario, cidade, local, convidados }))
-    .then((r) => (r.ok ? null : auditoria(env, req, "aviso no WhatsApp falhou", "contratante", c.id, r.erro).run()))
+  // avisa a equipe no WhatsApp e por e-mail sem segurar a resposta para quem pediu
+  const texto = textoPedido(new URL(req.url).origin, c.id, { nome, artista, evento, data, horario, cidade, local, convidados });
+  const aviso = Promise.all([
+    enviarAviso(env, texto)
+      .then((r) => (r.ok ? null : auditoria(env, req, "aviso no WhatsApp falhou", "contratante", c.id, r.erro).run()))
+      .catch(() => {}),
+    enviarAvisoEmail(env, { assunto: `Pedido novo pelo site: ${artista}${data ? " em " + data.split("-").reverse().join("/") : ""}`, texto })
+      .then((r) => (r.ok ? null : auditoria(env, req, "aviso por e-mail falhou", "contratante", c.id, r.erro).run()))
+      .catch(() => {}),
+  ]);
+  if (ctx?.waitUntil) ctx.waitUntil(aviso);
+  else await aviso;
+  return json({ ok: true });
+}
+
+/* ---------------- fichas do site: Kit de Estrada e press kit (públicas) ---------------- */
+
+// a ficha continua indo pelo WhatsApp da banda; esta cópia chega por e-mail na caixa da 7A
+export async function fichaKitDoSite(req, env, ctx) {
+  await prepararBanco(env);
+  const p = await req.json().catch(() => ({}));
+  const nome = txt(p?.nome, 120);
+  const pedido = txt(p?.pedido, 160);
+  const texto = String(p?.texto || "").slice(0, 20000).trim();
+  const email = txt(p?.email, 160).toLowerCase();
+  if (!nome || texto.length < 20) return json({ ok: false }, 400);
+
+  const ip = req.headers.get("cf-connecting-ip") || "local";
+  const assinatura = ("kit|" + nome + "|" + pedido + "|" + texto.length).toLowerCase();
+  const umaHora = new Date(Date.now() - 3600e3).toISOString();
+  const umDia = new Date(Date.now() - 86400e3).toISOString();
+  const [porIp, repetido, noDia] = await env.DB.batch([
+    env.DB.prepare("SELECT COUNT(*) n FROM pedidos_ip WHERE ip = ? AND quando > ?").bind(ip, umaHora),
+    env.DB.prepare("SELECT COUNT(*) n FROM pedidos_ip WHERE ip = ? AND assinatura = ? AND quando > ?").bind(ip, assinatura, umDia),
+    env.DB.prepare("SELECT COUNT(*) n FROM pedidos_ip WHERE quando > ?").bind(umDia),
+  ]);
+  // mesma ficha mandada duas vezes, ou excesso: responde ok sem mandar de novo
+  if (porIp.results[0].n >= LIMITE_IP_HORA || repetido.results[0].n > 0 || noDia.results[0].n >= LIMITE_DIA) return json({ ok: true });
+  await env.DB.prepare("INSERT INTO pedidos_ip (ip, quando, assinatura) VALUES (?, ?, ?)").bind(ip, agora(), assinatura).run();
+
+  const qual = p?.origem === "presskit" ? "Ficha de press kit" : "Ficha do Kit de Estrada";
+  const aviso = enviarAvisoEmail(env, { assunto: `${qual}: ${nome}${pedido ? " (" + pedido + ")" : ""}`, texto, responderPara: email })
+    .then((r) => (r.ok ? null : auditoria(env, req, "aviso por e-mail da ficha do kit falhou", "config", null, r.erro).run()))
     .catch(() => {});
   if (ctx?.waitUntil) ctx.waitUntil(aviso);
   else await aviso;

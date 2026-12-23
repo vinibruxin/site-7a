@@ -704,6 +704,14 @@ a { color: inherit; }
 
   /* ---------- PDF (impressão do navegador) ---------- */
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  /* Cópia da ficha no e-mail da 7A, além do WhatsApp; o servidor ignora a mesma ficha mandada duas vezes. */
+  function copiaPorEmail() {
+    if (!v("f-nome")) return;
+    var corpo = JSON.stringify({ origem: "presskit", nome: v("f-nome"), email: v("f-email"), texto: montarTexto() });
+    try { fetch("/api/kit-ficha", { method: "POST", headers: { "content-type": "application/json" }, body: corpo, keepalive: true }).catch(function () {}); } catch (err) {}
+  }
+  $("enviar-whats").addEventListener("click", copiaPorEmail);
+  $("enviar-email").addEventListener("click", copiaPorEmail);
   $("baixar-pdf").addEventListener("click", function () {
     var linhas = function (pares) { return "<dl>" + pares.filter(function (p) { return p[1]; }).map(function (p) { return "<dt>" + p[0] + "</dt><dd>" + esc(p[1]) + "</dd>"; }).join("") + "</dl>"; };
     var fotos = ["foto1", "foto2", "foto3", "logo"].filter(function (k) { return imagens[k] && imagens[k] !== "arquivo"; })

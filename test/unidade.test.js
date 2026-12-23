@@ -1,5 +1,6 @@
 // Funções puras: telefone, modelos, link do WhatsApp e leitura de CSV.
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { enviarAvisoEmail } from "../src/aviso.js";
 import { normalizarTelefone, formatarTelefone } from "../src/telefone.js";
 import { validarModelo, preencher, valoresDe } from "../src/modelos.js";
 import { montarLinkWhatsApp } from "../src/whatsapp.js";
@@ -111,5 +112,32 @@ describe("cache dos arquivos do site", () => {
     expect(comCache(r(), "/admin/app.js").headers.get("cache-control")).toBe("public, max-age=0, must-revalidate");
     const parcial = new Response("x", { status: 206, headers: { "cache-control": "no-cache" } });
     expect(comCache(parcial, "/midia/a.mp4").headers.get("cache-control")).toBe("no-cache");
+  });
+});
+
+describe("aviso por e-mail para a caixa da 7A", () => {
+  afterEach(() => vi.restoreAllMocks());
+  it("sem a chave do Resend não tenta enviar", async () => {
+    const espiao = vi.spyOn(globalThis, "fetch");
+    const r = await enviarAvisoEmail({}, { assunto: "Teste", texto: "Pedido" });
+    expect(r.ok).toBe(false);
+    expect(espiao).not.toHaveBeenCalled();
+  });
+  it("com a chave, manda para contato@ com resposta para quem preencheu", async () => {
+    const espiao = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
+    const r = await enviarAvisoEmail({ RESEND_API_KEY: "x" }, { assunto: "Ficha", texto: "♦️ *Kit* <b>", responderPara: "banda@ex.com" });
+    expect(r.ok).toBe(true);
+    const [url, op] = espiao.mock.calls[0];
+    expect(url).toBe("https://api.resend.com/emails");
+    const corpo = JSON.parse(op.body);
+    expect(corpo.to).toEqual(["contato@7aprodutora.com.br"]);
+    expect(corpo.reply_to).toBe("banda@ex.com");
+    expect(corpo.text).toBe("♦️ Kit <b>");
+    expect(corpo.html).toContain("&lt;b&gt;");
+  });
+  it("recusa do Resend volta como erro, sem lançar", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ message: "domínio não verificado" }), { status: 403 }));
+    const r = await enviarAvisoEmail({ RESEND_API_KEY: "x" }, { assunto: "a", texto: "b" });
+    expect(r).toEqual({ ok: false, erro: "O Resend recusou o aviso: domínio não verificado" });
   });
 });
