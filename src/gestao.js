@@ -7,6 +7,7 @@ import { rotasMensagens, rotasModelos } from "./mensagens.js";
 import { indicadores, rotasCampanhas } from "./campanhas.js";
 import { rotasDocumentos, salvarEmitente } from "./documentos.js";
 import { rotasMusicos } from "./musicos.js";
+import { ehStaging } from "./staging.js";
 import { enviarAviso, enviarAvisoEmail, rotasAviso, semChave, textoPedido } from "./aviso.js";
 
 export { prepararBanco };
@@ -320,6 +321,7 @@ async function aprovarProposta(env, req, id) {
 }
 
 async function enviarProposta(env, req, id, corpo) {
+  if (ehStaging(env)) return json({ erro: "Ambiente de teste: nenhum e-mail sai daqui. A proposta fica só registrada." }, 503);
   if (!env.RESEND_API_KEY) return json({ erro: "O envio por e-mail ainda não está ligado. Falta a chave do Resend na Cloudflare." }, 503);
   const para = txt(corpo?.para, 160).toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(para)) return json({ erro: "Confira o e-mail do contratante." }, 400);
@@ -533,7 +535,7 @@ export async function fichaKitDoSite(req, env, ctx) {
   if (porIp.results[0].n >= LIMITE_IP_HORA || repetido.results[0].n > 0 || noDia.results[0].n >= LIMITE_DIA) return json({ ok: true });
   await env.DB.prepare("INSERT INTO pedidos_ip (ip, quando, assinatura) VALUES (?, ?, ?)").bind(ip, agora(), assinatura).run();
 
-  const qual = p?.origem === "presskit" ? "Ficha de press kit" : "Ficha do Kit de Estrada";
+  const qual = { presskit: "Ficha de press kit", rider: "Rider técnico" }[p?.origem] || "Ficha do Kit de Estrada";
   const aviso = enviarAvisoEmail(env, { assunto: `${qual}: ${nome}${pedido ? " (" + pedido + ")" : ""}`, texto, responderPara: email })
     .then((r) => (r.ok ? null : auditoria(env, req, "aviso por e-mail da ficha do kit falhou", "config", null, r.erro).run()))
     .catch(() => {});

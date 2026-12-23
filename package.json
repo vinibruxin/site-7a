@@ -6,6 +6,10 @@
   },
   "scripts": {
     "test": "vitest run",
-    "dev": "wrangler dev"
+    "dev": "wrangler dev",
+    "staging:preparar": "node ferramentas/staging-preparar.mjs",
+    "staging": "wrangler dev --env staging --local --persist-to .wrangler/staging",
+    "staging:zerar": "node -e \"require('fs').rmSync('.wrangler/staging',{recursive:true,force:true});console.log('Banco do staging apagado. O proximo npm run staging recria os dados de exemplo.')\"",
+    "test:staging": "vitest run test/staging.test.js"
   }
 }

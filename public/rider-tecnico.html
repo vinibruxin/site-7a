@@ -367,7 +367,7 @@ a { color: inherit; }
         </header>
         <div class="campos" data-revela style="--d:1">
           <div class="celula"><label for="f-nome">Nome da banda</label><input id="f-nome" name="nome" type="text" required autocomplete="organization" placeholder="Como aparece no cartaz"></div>
-          <div class="celula"><label for="f-cidade">Cidade</label><input id="f-cidade" name="cidade" type="text" autocomplete="address-level2" placeholder="Betim, MG"></div>
+          <div class="celula"><label for="f-cidade">Cidade</label><input id="f-cidade" name="cidade" type="text" autocomplete="address-level2" placeholder="Cidade, UF"></div>
         </div>
       </section>
 
@@ -1053,6 +1053,15 @@ a { color: inherit; }
     $("lista-nomes").innerHTML = integrantes().filter(function (i) { return i.nome; }).map(function (i) { return '<option value="' + esc(i.nome) + '">'; }).join("");
     salvar();
   }
+
+  /* ---------- Cópia por e-mail para a 7A (não atrasa o WhatsApp) ---------- */
+  function copiaPorEmail() {
+    if (!v("f-nome") || document.documentElement.classList.contains("kit")) return;
+    var corpo = JSON.stringify({ origem: "rider", nome: v("f-nome"), email: v("f-email"), texto: montarTexto() });
+    try { fetch("/api/kit-ficha", { method: "POST", headers: { "content-type": "application/json" }, body: corpo, keepalive: true }).catch(function () {}); } catch (err) {}
+  }
+  $("enviar-whats").addEventListener("click", copiaPorEmail);
+  $("enviar-email").addEventListener("click", copiaPorEmail);
 
   /* ---------- Rascunho no aparelho ---------- */
   var tSalvar;

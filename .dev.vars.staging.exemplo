@@ -1,0 +1,5 @@
+# Modelo do .dev.vars.staging (o real é gerado por: npm run staging:preparar).
+# Token do agente: pelo menos 32 caracteres. Senha do /admin: ADMIN_HASH = sha256(ADMIN_SAL + senha).
+AGENTE_TOKEN=troque-por-um-token-longo-de-pelo-menos-32-caracteres
+ADMIN_SAL=
+ADMIN_HASH=

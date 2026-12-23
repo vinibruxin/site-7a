@@ -3,7 +3,7 @@
 // Enviar, aprovar proposta, registrar um toque no WhatsApp, mexer em campanhas, recebido e repasse, configurações,
 // login ou site continuam com a equipe.
 
-import { agora, auditoria, dataOk, hojeSP, json, lerConfig, prepararBanco, txt } from "./banco.js";
+import { agora, auditoria, dataBR, dataOk, hojeSP, json, lerConfig, prepararBanco, somarDias, txt } from "./banco.js";
 import { abordagensHoje } from "./mensagens.js";
 
 export const ETAPAS_AGENTE = ["contatar", "contatado", "negociando", "perdido"];
@@ -62,19 +62,42 @@ async function regraDeShow(env, corpo, atual) {
   const artista = corpo?.artista || atual?.artista || "";
   const piso = await pisoDoShow(env, corpo?.contratante_id ?? atual?.contratante_id, artista);
   if (!piso) return "Este show não tem artista com piso cadastrado. Leve à equipe antes de falar em valor.";
-  if (!(Number(corpo.cache) >= piso)) return `Esse cachê está abaixo do piso de R$ ${reais(piso)}. Leve à equipe antes de propor.`;
+  if (!(Number(corpo.cache) >= piso)) return recusa422(`Esse cachê está abaixo do piso de R$ ${reais(piso)}. Leve à equipe antes de propor.`, "piso");
   return null;
 }
 
-// null = pode; texto = motivo da recusa (o agente deve repassar à equipe)
+// recusa por regra de negócio (pedido válido, mas fora da regra): 422 em vez de 403
+const recusa422 = (erro, codigo) => ({ status: 422, erro, codigo });
+
+// cadastro de teste ("Teste", "Casa teste"...) não entra no funil
+const NOME_TESTE = /(^|[^a-z0-9])teste([^a-z0-9]|$)/i;
+export const nomeDeTeste = (nome) => NOME_TESTE.test(String(nome ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, ""));
+const recusaTeste = () => recusa422("Cadastro com nome \"Teste\" fica fora do funil. Use o nome real da casa.", "teste");
+
+// regra dos dias entre mensagens à mesma casa: conta tudo o que já foi para a fila, aberto ou enviado (menos o que foi descartado)
+async function regraIntervalo(env, contratanteId) {
+  const id = Number(contratanteId);
+  if (!Number.isInteger(id) || id <= 0) return null; // a gestão responde 404
+  const config = await lerConfig(env);
+  const intervalo = Number(config.intervalo_dias) || 3;
+  const ultima = await env.DB.prepare("SELECT criado FROM mensagens WHERE contratante_id = ? AND situacao <> 'desistiu' AND simulada = 0 ORDER BY criado DESC LIMIT 1").bind(id).first();
+  if (!ultima) return null;
+  const dia = hojeSP(Date.parse(ultima.criado));
+  const libera = somarDias(dia, intervalo);
+  if (libera <= hojeSP()) return null;
+  return { ...recusa422(`Esta casa já tem mensagem de ${dataBR(dia)}. O intervalo mínimo é de ${intervalo} dias (libera em ${dataBR(libera)}).`, "intervalo"), libera };
+}
+
+// null = pode; texto = motivo da recusa (403); objeto { status: 422, erro, codigo } = fora da regra de negócio
 export async function motivoAgente(env, metodo, rota, corpo) {
   // cadastro de artistas (WhatsApp e Pix): nem leitura
   if (/^musicos(\/|$)/.test(rota)) return "Artistas (WhatsApp e Pix) ficam só com a equipe.";
   if (metodo === "GET" && LEITURA.some((r) => r.test(rota))) return null;
-  if (metodo === "POST" && rota === "contratantes") return null;
+  if (metodo === "POST" && rota === "contratantes") return nomeDeTeste(corpo?.nome) ? recusaTeste() : null;
   if (metodo === "POST" && /^contratantes\/\d+\/notas$/.test(rota)) return null;
   if (metodo === "POST" && rota === "mensagens/previa") return null; // só monta o texto e os avisos; não registra nada
-  if (metodo === "POST" && rota === "mensagens/rascunho") return null; // deixa o rascunho na fila; quem abre e envia é a equipe
+  // deixa o rascunho na fila; quem abre e envia é a equipe. Com texto, confere antes o intervalo entre mensagens à casa
+  if (metodo === "POST" && rota === "mensagens/rascunho") return String(corpo?.texto ?? "").trim() ? regraIntervalo(env, corpo?.contratante_id) : null;
   if (metodo === "POST" && rota === "shows") return regraDeShow(env, corpo, null);
   if (metodo === "PUT" && /^shows\/\d+$/.test(rota)) {
     const atual = await env.DB.prepare("SELECT * FROM shows WHERE id = ?").bind(Number(rota.split("/")[1])).first();
@@ -90,7 +113,8 @@ export async function motivoAgente(env, metodo, rota, corpo) {
     const id = Number(rota.split("/")[1]);
     const atual = await env.DB.prepare("SELECT etapa FROM contratantes WHERE id = ?").bind(id).first();
     if (atual?.etapa === "fechado") return "Contato já fechado fica com a equipe.";
-    return corpo?.etapa === "fechado" ? "Marcar uma casa como fechada fica com a equipe." : null;
+    if (corpo?.etapa === "fechado") return "Marcar uma casa como fechada fica com a equipe.";
+    return nomeDeTeste(corpo?.nome) ? recusaTeste() : null;
   }
   return "Esta ação fica com a equipe. O agente rascunha, negocia dentro do piso, anota e agenda; o envio e a aprovação são feitos pela equipe.";
 }

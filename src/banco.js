@@ -1,10 +1,12 @@
 // Banco D1 e utilidades comuns da gestão: migrações, datas no fuso de Betim, auditoria e respostas JSON.
 
 import { MIGRACOES } from "./esquema.js";
+import { ehStaging, semearStaging } from "./staging.js";
 
 let pronto = null;
 export function prepararBanco(env) {
-  if (!pronto) pronto = migrar(env).catch((e) => { pronto = null; throw e; });
+  // no ambiente de teste (staging), depois das migrações entram os dados fictícios de exemplo
+  if (!pronto) pronto = migrar(env).then((v) => (ehStaging(env) ? semearStaging(env).then(() => v) : v)).catch((e) => { pronto = null; throw e; });
   return pronto;
 }
 
