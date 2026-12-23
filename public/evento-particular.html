@@ -361,7 +361,8 @@ a { color: inherit; }
           <div class="celula calculada"><span class="rotulo" id="r-duracao">Duração</span><output id="f-duracao" for="f-inicio f-fim" aria-labelledby="r-duracao">Preencha início e fim</output></div>
           <div class="celula"><label for="f-convidados">Convidados</label><input id="f-convidados" name="convidados" type="text" inputmode="numeric" placeholder="Mais ou menos"></div>
           <div class="celula dupla"><label for="f-local">Local</label><input id="f-local" name="local" type="text" placeholder="Salão, casa, sítio, restaurante"></div>
-          <div class="celula dupla"><label for="f-nome">Seu nome</label><input id="f-nome" name="nome" type="text" autocomplete="name"></div>
+          <div class="celula"><label for="f-nome">Seu nome</label><input id="f-nome" name="nome" type="text" autocomplete="name"></div>
+          <div class="celula"><label for="f-telefone">Seu WhatsApp</label><input id="f-telefone" name="telefone" type="tel" inputmode="tel" autocomplete="tel" placeholder="(31) 9 0000-0000"></div>
           <a class="whats" id="enviar-whats" href="https://wa.me/5531992233295" target="_blank" rel="noopener">Enviar no WhatsApp</a>
           <a class="email" id="enviar-email" href="mailto:contato@7aprodutora.com.br?subject=Or%C3%A7amento%20de%20show%20para%20evento%20particular">Mandar por e-mail</a>
         </div>
@@ -417,6 +418,7 @@ a { color: inherit; }
     if (v("f-local")) l.push("Local: " + v("f-local"));
     if (v("f-convidados")) l.push("Convidados: " + v("f-convidados"));
     if (v("f-nome")) l.push("Nome: " + v("f-nome"));
+    if (v("f-telefone")) l.push("WhatsApp: " + v("f-telefone"));
     var texto = l.join("\n");
     previa.textContent = texto;
     whats.href = "https://wa.me/" + numero + "?text=" + encodeURIComponent(texto);
@@ -430,7 +432,7 @@ a { color: inherit; }
   function registrar() {
     try {
       fetch("/api/pedido", { method: "POST", keepalive: true, headers: { "content-type": "application/json" },
-        body: JSON.stringify({ particular: true, nome: v("f-nome"), artista: v("f-artista"), evento: v("f-evento"), data: v("f-data"), inicio: v("f-inicio"), fim: v("f-fim"), cidade: v("f-cidade"), local: v("f-local"), convidados: v("f-convidados") }) }).catch(function () {});
+        body: JSON.stringify({ particular: true, nome: v("f-nome"), telefone: v("f-telefone"), artista: v("f-artista"), evento: v("f-evento"), data: v("f-data"), inicio: v("f-inicio"), fim: v("f-fim"), cidade: v("f-cidade"), local: v("f-local"), convidados: v("f-convidados") }) }).catch(function () {});
     } catch (e) {}
   }
   whats.addEventListener("click", registrar);
